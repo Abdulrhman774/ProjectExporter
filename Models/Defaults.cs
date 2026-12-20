@@ -45,7 +45,7 @@ public static class Defaults
     public const int DefaultOutputFileCount = 1;
     public const string DefaultOutputPrefix = "Export";
     public const string PublisherName = "ByteCore";
-    public const string RepositoryUrl = "https://github.com/ByteCore/ProjectExporter";
+    public const string RepositoryUrl = "https://github.com/Abdulrhman774/ProjectExporter";
 
     public static string GetAppDataDirectory()
     {

@@ -13,7 +13,7 @@
 ## Download / التحميل
 
 Download the latest Windows installer or portable ZIP from **GitHub Releases**:
-- **[Releases (Project Exporter v1.0.0)](https://github.com/ByteCore/ProjectExporter/releases)** *(placeholder URL until published)*
+- **[Releases (Project Exporter v1.0.0)](https://github.com/Abdulrhman774/ProjectExporter/releases)** *(placeholder URL until published)*
   - `ProjectExporter-Setup-1.0.0.exe` — Windows 10/11 installer (English & Arabic, per-user or all-users)
   - `ProjectExporter-1.0.0-portable.zip` — Self-contained portable ZIP (no install required)
   - `SHA256SUMS.txt` — SHA-256 verification checksums

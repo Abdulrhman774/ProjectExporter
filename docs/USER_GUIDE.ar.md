@@ -2,7 +2,7 @@
 
 # دليل استخدام Project Exporter (العربية)
 
-**الإصدار**: `1.0.0` · **الناشر**: `ByteCore` · **النظام**: `Windows 10/11 (win-x64)`
+**الإصدار**: `1.0.0` · **الناشر**: `ByteCore` · **النظام**: `Windows 10/11 (win-x64)` · **المستودع**: [Abdulrhman774/ProjectExporter](https://github.com/Abdulrhman774/ProjectExporter)
 
 ---
 

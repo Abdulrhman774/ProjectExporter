@@ -10,7 +10,7 @@
 
 #define MyAppName "Project Exporter"
 #define MyAppPublisher "ByteCore"
-#define MyAppURL "https://github.com/ByteCore/ProjectExporter"
+#define MyAppURL "https://github.com/Abdulrhman774/ProjectExporter"
 #define MyAppExeName "ProjectExporter.exe"
 
 [Setup]

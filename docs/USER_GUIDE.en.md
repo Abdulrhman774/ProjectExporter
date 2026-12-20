@@ -1,6 +1,6 @@
 # Project Exporter — User Guide (English)
 
-**Version**: `1.0.0` · **Publisher**: ByteCore · **Platform**: Windows 10/11 (`win-x64`)
+**Version**: `1.0.0` · **Publisher**: ByteCore · **Platform**: Windows 10/11 (`win-x64`) · **Repository**: [Abdulrhman774/ProjectExporter](https://github.com/Abdulrhman774/ProjectExporter)
 
 ---
 

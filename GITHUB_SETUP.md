@@ -1,8 +1,8 @@
-# GitHub Setup & Release Guide (`ByteCore/ProjectExporter`)
+# GitHub Setup & Release Guide (`Abdulrhman774/ProjectExporter`)
 
-This guide walks through publishing **Project Exporter** to a **private** repository under the **ByteCore** GitHub organization and uploading the release binaries to **GitHub Releases**.
+This guide walks through publishing **Project Exporter** (published by **ByteCore**) to a **private** repository under **`Abdulrhman774`** and uploading the release binaries to **GitHub Releases**.
 
-> **Important**: Confirm that the GitHub organization slug **`ByteCore`** already exists and that your GitHub account is an **Owner** (or a member with repository-creation rights).
+> **Note**: To publish under a different username or organization later, change `$OrgName` at the top of `publish-to-github.ps1`.
 
 ---
 
@@ -69,13 +69,13 @@ git status
 # 3. Initial commit
 git commit -m "Release v1.0.0 — initial release of Project Exporter"
 
-# 4. Create private repo under ByteCore and push
-gh repo create ByteCore/ProjectExporter --private `
+# 4. Create private repo under Abdulrhman774 and push
+gh repo create Abdulrhman774/ProjectExporter --private `
   --description "Standalone Windows desktop tool for exporting project source code and directory structures into LLM-ready bundles with empirical model profiles and calibration." `
   --source . --remote origin --push
 
 # 5. Add repository topics
-gh repo edit ByteCore/ProjectExporter --add-topic dotnet --add-topic wpf --add-topic windows --add-topic llm --add-topic developer-tools
+gh repo edit Abdulrhman774/ProjectExporter --add-topic dotnet --add-topic wpf --add-topic windows --add-topic llm --add-topic developer-tools
 
 # 6. Tag v1.0.0 and push the tag
 git tag -a v1.0.0 -m "Project Exporter 1.0.0"
@@ -86,20 +86,20 @@ gh release create v1.0.0 `
   dist\ProjectExporter-Setup-1.0.0.exe `
   dist\ProjectExporter-1.0.0-portable.zip `
   dist\SHA256SUMS.txt `
-  --repo ByteCore/ProjectExporter `
+  --repo Abdulrhman774/ProjectExporter `
   --title "Project Exporter 1.0.0" `
   --notes-file CHANGELOG.md
 ```
 
 ---
 
-## 5. Fallback (If You Lack Org Repo-Creation Permission via CLI)
+## 5. Fallback (If CLI Repo Creation Fails)
 
-1. Ask an organization owner to create an empty private repository at `https://github.com/ByteCore/ProjectExporter` (do **not** initialize with README or License).
+1. Create an empty private repository at `https://github.com/new` named `ProjectExporter` under `Abdulrhman774` (do **not** initialize with README or License).
 2. Connect your local repo and push:
 
 ```powershell
-git remote add origin https://github.com/ByteCore/ProjectExporter.git
+git remote add origin https://github.com/Abdulrhman774/ProjectExporter.git
 git push -u origin main
 git push origin v1.0.0
 ```
@@ -110,7 +110,7 @@ git push origin v1.0.0
 
 - **Make public later**:
   ```powershell
-  gh repo edit ByteCore/ProjectExporter --visibility public --accept-visibility-change-consequences
+  gh repo edit Abdulrhman774/ProjectExporter --visibility public --accept-visibility-change-consequences
   ```
 - **Switch `LICENSE.md` to MIT or Apache-2.0**:
   - Replace `LICENSE.md` with the official [MIT License](https://choosealicense.com/licenses/mit/) or [Apache 2.0 License](https://choosealicense.com/licenses/apache-2.0/) text (copyright `ByteCore`).

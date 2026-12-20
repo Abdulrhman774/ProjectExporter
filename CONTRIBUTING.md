@@ -1,6 +1,6 @@
 # Contributing to Project Exporter
 
-Thank you for contributing to **Project Exporter** (ByteCore).
+Thank you for contributing to **Project Exporter** (published by **ByteCore**, repository: [Abdulrhman774/ProjectExporter](https://github.com/Abdulrhman774/ProjectExporter)).
 
 ## Development Setup
 - **SDK**: .NET 8 SDK on Windows (`win-x64`)

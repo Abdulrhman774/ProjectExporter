@@ -7,4 +7,4 @@ Project Exporter runs **100% locally** on your Windows machine. It makes **no ne
 The built-in Secrets Detector (filename checks and regex content scanning/redaction) is **best-effort** and cannot guarantee detection of every secret, custom credential format, or obfuscated token. Always review exported files — especially before uploading them to external AI chat apps or third-party tools.
 
 ## Reporting a Security Issue
-Please do **not** open a public GitHub issue for security vulnerabilities. Instead, report it privately to the **ByteCore** maintainers through GitHub's private vulnerability reporting (Security Advisories) or directly to the organization owners. Include steps to reproduce and the affected version (`About` dialog or `<Version>` in `ProjectExporter.csproj`).
+Please do **not** open a public GitHub issue for security vulnerabilities. Instead, report it privately via GitHub Security Advisories at [Abdulrhman774/ProjectExporter/security](https://github.com/Abdulrhman774/ProjectExporter/security) or directly to the **ByteCore** maintainers. Include steps to reproduce and the affected version (`About` dialog or `<Version>` in `ProjectExporter.csproj`).

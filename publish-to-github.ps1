@@ -1,6 +1,6 @@
-<#
+﻿<#
 .SYNOPSIS
-    Prepares and publishes Project Exporter to GitHub under the ByteCore organization.
+    Prepares and publishes Project Exporter (by ByteCore) to GitHub under $OrgName/$RepoName.
     Review all settings at the top of this script before running.
     This script NEVER runs automatically; run it manually in PowerShell when ready.
 #>
@@ -47,11 +47,11 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# 3. Verify org exists & you have access
-Write-Host "`n[2/7] Checking organization '$OrgName'..." -ForegroundColor Green
-gh api "orgs/$OrgName" --silent 2>$null
+# 3. Verify owner (user or org) exists & you have access
+Write-Host "`n[2/7] Checking GitHub owner '$OrgName'..." -ForegroundColor Green
+gh api "users/$OrgName" --silent 2>$null
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "[WARN] Could not verify organization '$OrgName'. Confirm the org slug exists and that you are an owner/member with repo-creation rights." -ForegroundColor Yellow
+    Write-Host "[WARN] Could not verify GitHub owner '$OrgName'. Confirm the username or org slug exists and that you have repo-creation rights." -ForegroundColor Yellow
 }
 
 # 4. Initialize git repo if needed
@@ -88,8 +88,8 @@ if ($stagedFiles.Count -gt 0) {
 Write-Host "`n[5/7] Creating $Visibility repository $FullRepo and pushing..." -ForegroundColor Green
 gh repo create $FullRepo --$Visibility --description $Description --source . --remote origin --push
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "`n[FALLBACK] If you lack permission to create repos in '$OrgName' via CLI:" -ForegroundColor Yellow
-    Write-Host "  1. Create '$FullRepo' manually on https://github.com/organizations/$OrgName/repositories/new" -ForegroundColor White
+    Write-Host "`n[FALLBACK] If you lack permission to create repos under '$OrgName' via CLI:" -ForegroundColor Yellow
+    Write-Host "  1. Create '$FullRepo' manually on https://github.com/new" -ForegroundColor White
     Write-Host "  2. Run: git remote add origin https://github.com/$FullRepo.git" -ForegroundColor White
     Write-Host "  3. Run: git push -u origin main" -ForegroundColor White
     exit 1

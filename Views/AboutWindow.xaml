@@ -39,7 +39,7 @@
         <TextBlock Margin="0,0,0,14" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}">
             <Run Text="Repository: " />
             <Hyperlink x:Name="RepoLink" Click="RepoLink_Click">
-                <Run x:Name="RepoLinkText" Text="https://github.com/ByteCore/ProjectExporter" />
+                <Run x:Name="RepoLinkText" Text="https://github.com/Abdulrhman774/ProjectExporter" />
             </Hyperlink>
         </TextBlock>
 
