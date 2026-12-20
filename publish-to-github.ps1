@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Prepares and publishes Project Exporter to GitHub under the ByteCore organization.
     Review all settings at the top of this script before running.
@@ -8,7 +8,7 @@
 $ErrorActionPreference = "Stop"
 
 # ==================== CONFIGURATION (edit once) ====================
-$OrgName     = "ByteCore"
+$OrgName     = "Abdulrhman774"
 $RepoName    = "ProjectExporter"
 $Visibility  = "private"   # private by default; change via 'gh repo edit --visibility public' later if desired
 $GitUserName = "Your Name"
@@ -130,3 +130,4 @@ gh release create $Tag @assets --repo $FullRepo --title "Project Exporter $Versi
 Remove-Item $notesFile -ErrorAction SilentlyContinue
 
 Write-Host "`nDONE! Release published to https://github.com/$FullRepo/releases/tag/$Tag" -ForegroundColor Green
+
