@@ -1,0 +1,37 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Amethyst Purple Palette -->
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#120C1D" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#181026" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#201633" />
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#2A1E42" />
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#160E24" />
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="#362754" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#433166" />
+    <SolidColorBrush x:Key="BorderFocusBrush" Color="#A78BFA" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F5F1FD" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#C2B4DC" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#9280B3" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#7C3AED" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#8B5CF6" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#6D28D9" />
+    <SolidColorBrush x:Key="AccentSubtleBrush" Color="#341E5E" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF" />
+
+    <SolidColorBrush x:Key="ChipBackgroundBrush" Color="#301E52" />
+    <SolidColorBrush x:Key="ChipBorderBrush" Color="#503582" />
+    <SolidColorBrush x:Key="ChipTextBrush" Color="#E3D7FE" />
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="#34D399" />
+    <SolidColorBrush x:Key="SuccessBgBrush" Color="#14322B" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="WarningBgBrush" Color="#382B14" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#FB7185" />
+    <SolidColorBrush x:Key="DangerBgBrush" Color="#3E1826" />
+
+    <SolidColorBrush x:Key="LogBackgroundBrush" Color="#0D0816" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#4C3873" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#674D99" />
+</ResourceDictionary>

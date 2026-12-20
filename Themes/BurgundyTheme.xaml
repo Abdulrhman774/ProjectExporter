@@ -1,0 +1,37 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Burgundy (نبيتي) — Deep Wine & Velvet Crimson Palette -->
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#16080D" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#1D0B12" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#240F18" />
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#2F1420" />
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#1A0A10" />
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="#3C1A29" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#4A2234" />
+    <SolidColorBrush x:Key="BorderFocusBrush" Color="#D94A6F" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FBF1F4" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#D4B4C0" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#A37E8D" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#A81E42" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#C82B54" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#881634" />
+    <SolidColorBrush x:Key="AccentSubtleBrush" Color="#471629" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFF7F9" />
+
+    <SolidColorBrush x:Key="ChipBackgroundBrush" Color="#3D1727" />
+    <SolidColorBrush x:Key="ChipBorderBrush" Color="#662741" />
+    <SolidColorBrush x:Key="ChipTextBrush" Color="#F7CAD8" />
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="#4ADE80" />
+    <SolidColorBrush x:Key="SuccessBgBrush" Color="#152E20" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="WarningBgBrush" Color="#382811" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#FF7A93" />
+    <SolidColorBrush x:Key="DangerBgBrush" Color="#461423" />
+
+    <SolidColorBrush x:Key="LogBackgroundBrush" Color="#12060A" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#592A3E" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#7A3B56" />
+</ResourceDictionary>

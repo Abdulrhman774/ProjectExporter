@@ -1,0 +1,39 @@
+# DISABLED BY DEFAULT.
+# To enable automatic release builds on Git tag push (v*), rename this file from:
+#   release-build.yml.disabled  ->  release-build.yml
+#
+# Builds the self-contained win-x64 single-file EXE, portable ZIP, and SHA256SUMS.txt
+# on Windows GitHub-hosted runners and uploads them as workflow artifacts.
+
+name: Release Build (Windows)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build & verify zero warnings
+        run: dotnet build ProjectExporter.csproj -c Release -warnaserror
+
+      - name: Build single-file EXE, portable ZIP, and checksums
+        shell: cmd
+        run: build-installer.bat
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProjectExporter-win-x64
+          path: dist/*

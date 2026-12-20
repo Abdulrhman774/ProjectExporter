@@ -1,0 +1,37 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Slate Gray Palette -->
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#14181E" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#1A2028" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#212832" />
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#2A3340" />
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#171C23" />
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="#354050" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#3E4B5E" />
+    <SolidColorBrush x:Key="BorderFocusBrush" Color="#38BDF8" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#B0BECB" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#8091A3" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#0284C7" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#0EA5E9" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#0369A1" />
+    <SolidColorBrush x:Key="AccentSubtleBrush" Color="#1A3B52" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF" />
+
+    <SolidColorBrush x:Key="ChipBackgroundBrush" Color="#263547" />
+    <SolidColorBrush x:Key="ChipBorderBrush" Color="#3D526B" />
+    <SolidColorBrush x:Key="ChipTextBrush" Color="#D6ECFF" />
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="#34D399" />
+    <SolidColorBrush x:Key="SuccessBgBrush" Color="#14322A" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="WarningBgBrush" Color="#382C13" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#F87171" />
+    <SolidColorBrush x:Key="DangerBgBrush" Color="#3E1B20" />
+
+    <SolidColorBrush x:Key="LogBackgroundBrush" Color="#0F1318" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#475569" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#64748B" />
+</ResourceDictionary>

@@ -1,0 +1,238 @@
+<Window x:Class="ProjectExporter.Views.CalibrationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Calibrate Model Limits"
+        Width="680"
+        Height="580"
+        MinWidth="560"
+        MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="{DynamicResource AppFontFamily}"
+        FontSize="{DynamicResource FontSizeBase}">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock x:Name="HeaderTitle"
+                       Text="Calibrate Model Reading Limits"
+                       FontSize="18"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock x:Name="HeaderSubtitle"
+                       FontSize="12.5"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       Margin="0,3,0,0"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- Two-tab body -->
+        <TabControl Grid.Row="1"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    Foreground="{DynamicResource TextPrimaryBrush}">
+            <!-- Tab 1: Real Export -->
+            <TabItem Header="Calibrate from Last Export" Padding="12,6">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Padding="10" Margin="0,0,0,10">
+                            <TextBlock x:Name="LastExportInfoText"
+                                       TextWrapping="Wrap"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </Border>
+
+                        <TextBlock Text="Paste the model's reply to the truncation check (END marker, last file path, or line number):"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6" />
+                        <TextBox x:Name="RealExportReplyBox"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 Height="120"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
+                                 Padding="8"
+                                 ToolTip="Examples: 'END OF EXPORT FILE 1 of 3; last line: 1180', 'src/Services/OrderService.cs', or '8814'." />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,10">
+                            <Button Content="Parse Reply"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="ParseRealExport_Click"
+                                    Margin="0,0,8,0" />
+                            <Button x:Name="ApplyRealSafeBtn"
+                                    Content="Apply Safe Limit (measured × 0.8)"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    IsEnabled="False"
+                                    Click="ApplyRealSafe_Click" />
+                        </StackPanel>
+
+                        <Border x:Name="RealResultCard"
+                                Style="{StaticResource CardStyle}"
+                                Padding="10"
+                                Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="RealResultMessage"
+                                           TextWrapping="Wrap"
+                                           FontWeight="SemiBold" />
+                                <TextBlock x:Name="RealResultSafePreview"
+                                           TextWrapping="Wrap"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 2: App Banner % -->
+            <TabItem Header="App Banner %" Padding="12,6">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="If the chat app showed a banner like &quot;length limit exceeded, can only read 6%&quot;, check which output files you attached and enter that percentage:"
+                                   TextWrapping="Wrap"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,0,0,10" />
+
+                        <TextBlock Text="Attached output files from last export:" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <Border Style="{StaticResource CardStyle}" Padding="8" Margin="0,0,0,10" MaxHeight="145">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="BannerFilesPanel" />
+                            </ScrollViewer>
+                        </Border>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="App said it can read only:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" />
+                            <TextBox x:Name="BannerPercentBox" Width="80" Text="6" VerticalContentAlignment="Center" Margin="0,0,4,0" />
+                            <TextBlock Text="%" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,14,0" />
+                            <Button Content="Calculate"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="CalculateBannerPercent_Click"
+                                    Margin="0,0,8,0" />
+                            <Button x:Name="ApplyBannerSafeBtn"
+                                    Content="Apply Safe Limit (× 0.8)"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    IsEnabled="False"
+                                    Click="ApplyBannerSafe_Click" />
+                        </StackPanel>
+
+                        <Border x:Name="BannerResultCard"
+                                Style="{StaticResource CardStyle}"
+                                Padding="10"
+                                Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="BannerResultMessage"
+                                           TextWrapping="Wrap"
+                                           FontWeight="SemiBold" />
+                                <TextBlock x:Name="BannerResultSafePreview"
+                                           TextWrapping="Wrap"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 3: Reading Test File -->
+            <TabItem Header="Reading Test File" Padding="12,6">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="Generate a numbered test file with MARKER-0100, MARKER-0200, ... every 100 lines, upload it to the chat app, and paste the model's reply below."
+                                   TextWrapping="Wrap"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,0,0,10" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="Test length:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
+                            <ComboBox x:Name="TestLengthCombo" Width="130" SelectedIndex="2" Margin="0,0,10,0">
+                                <ComboBoxItem Content="300 lines" Tag="300" />
+                                <ComboBoxItem Content="900 lines" Tag="900" />
+                                <ComboBoxItem Content="2000 lines" Tag="2000" />
+                                <ComboBoxItem Content="5000 lines" Tag="5000" />
+                            </ComboBox>
+                            <Button Content="Generate File &amp; Copy Prompt"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="GenerateTestFile_Click" />
+                        </StackPanel>
+
+                        <Border x:Name="GeneratedTestCard"
+                                Style="{StaticResource CardStyle}"
+                                Padding="10"
+                                Margin="0,0,0,10"
+                                Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="GeneratedFilePathText"
+                                           TextWrapping="Wrap"
+                                           FontWeight="SemiBold"
+                                           FontSize="12.5" />
+                                <TextBlock x:Name="GeneratedPromptText"
+                                           TextWrapping="Wrap"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Paste the model's reply listing the MARKER-#### checkpoints:"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6" />
+                        <TextBox x:Name="ReadingTestReplyBox"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 Height="110"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
+                                 Padding="8" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,10">
+                            <Button Content="Parse Reply"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="ParseReadingTest_Click"
+                                    Margin="0,0,8,0" />
+                            <Button x:Name="ApplyTestSafeBtn"
+                                    Content="Apply Safe Limit (measured × 0.8)"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    IsEnabled="False"
+                                    Click="ApplyTestSafe_Click" />
+                        </StackPanel>
+
+                        <Border x:Name="TestResultCard"
+                                Style="{StaticResource CardStyle}"
+                                Padding="10"
+                                Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="TestResultMessage"
+                                           TextWrapping="Wrap"
+                                           FontWeight="SemiBold" />
+                                <TextBlock x:Name="TestResultSafePreview"
+                                           TextWrapping="Wrap"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- Footer -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Close"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    MinWidth="90"
+                    IsCancel="True"
+                    Click="Close_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

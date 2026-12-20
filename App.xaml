@@ -1,0 +1,22 @@
+<Application x:Class="ProjectExporter.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:ProjectExporter.Converters"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/DarkTheme.xaml" />
+                <ResourceDictionary Source="Themes/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+            <conv:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True" />
+            <conv:InverseBoolConverter x:Key="InvBool" />
+            <conv:NullOrEmptyToVisibilityConverter x:Key="HasContentToVis" />
+            <conv:NullOrEmptyToVisibilityConverter x:Key="EmptyToVis" Invert="True" />
+            <conv:LogLevelToBrushConverter x:Key="LogLevelToBrush" />
+            <conv:IntEqualsConverter x:Key="IntEquals" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

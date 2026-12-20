@@ -1,0 +1,1338 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using ProjectExporter.Models;
+using ProjectExporter.Services;
+
+namespace ProjectExporter.ViewModels;
+
+public sealed record TokenBudgetPreset(string Label, int? Tokens)
+{
+    public override string ToString() => Label;
+}
+
+public sealed record SourcePathItem(string Path, string GitBadge)
+{
+    public bool HasGitBadge => !string.IsNullOrEmpty(GitBadge);
+}
+
+public sealed class ExportFilesViewModel : ObservableObject
+{
+    private readonly GitService _gitService = new();
+    private bool _isApplyingProfile;
+    private readonly HashSet<string> _manualOverrides = new(StringComparer.OrdinalIgnoreCase);
+
+    public ObservableCollection<string> SourcePaths { get; } = [];
+    public ObservableCollection<SourcePathItem> SourcePathItems { get; } = [];
+    public ObservableCollection<string> Extensions { get; } = [];
+    public ObservableCollection<string> ExcludedDirectories { get; } = [];
+    public ObservableCollection<string> ExcludedFiles { get; } = [];
+    public ObservableCollection<string> IncludeGlobs { get; } = [];
+    public ObservableCollection<TargetProfile> TargetProfiles { get; } = [];
+    public ObservableCollection<string> TaskTemplates { get; } = [];
+
+    public IReadOnlyList<string> DefaultExcludedDirectories => Defaults.ExcludedDirectories;
+    public IReadOnlyList<ExtensionOption> QuickExtensionOptions => Defaults.QuickExtensionOptions;
+    public IReadOnlyList<SplitMode> SplitModes { get; } = [SplitMode.ByFileCount, SplitMode.ByMaxTokens, SplitMode.ByMaxSizeMb, SplitMode.ByFolder];
+    public IReadOnlyList<OutputFormat> OutputFormats { get; } = [OutputFormat.PlainText, OutputFormat.Markdown, OutputFormat.MarkdownXmlHybrid, OutputFormat.Xml, OutputFormat.Json];
+    public IReadOnlyList<ProfileReadingMode> ReadingModes { get; } = [ProfileReadingMode.InlineContext, ProfileReadingMode.SandboxTool, ProfileReadingMode.IdeAgent];
+    public IReadOnlyList<ExportDeliveryMode> DeliveryModes { get; } = [ExportDeliveryMode.BundledFiles, ExportDeliveryMode.RawPack];
+    public IReadOnlyList<TreeInOutputMode> TreeInOutputModes { get; } = [TreeInOutputMode.Full, TreeInOutputMode.DirectoriesOnlyWithCounts, TreeInOutputMode.SeparateTreeFile, TreeInOutputMode.None];
+    public IReadOnlyList<XmlSchemaKind> XmlSchemas { get; } = [XmlSchemaKind.SimpleFileTags, XmlSchemaKind.ClaudeDocuments];
+    public IReadOnlyList<StructureTreePlacement> TreePlacements { get; } = [StructureTreePlacement.None, StructureTreePlacement.FirstFile, StructureTreePlacement.SeparateFile];
+    public IReadOnlyList<InstructionPlacement> InstructionPlacements { get; } = [InstructionPlacement.End, InstructionPlacement.StartAndEnd, InstructionPlacement.StartAndEndShort, InstructionPlacement.SeparateFile];
+    public IReadOnlyList<FileSortOrder> SortOrders { get; } = [FileSortOrder.ByPath, FileSortOrder.ByImportance, FileSortOrder.BySizeDescending, FileSortOrder.ByExtension];
+    public IReadOnlyList<ChatGptPlan> ChatGptPlans { get; } = [ChatGptPlan.Free, ChatGptPlan.GoPlus, ChatGptPlan.ProEnterprise];
+    public IReadOnlyList<InstructionFileHandling> InstructionFileHandlings { get; } = [InstructionFileHandling.Warn, InstructionFileHandling.Exclude, InstructionFileHandling.SeparateSection];
+    public IReadOnlyList<SecretProtectionMode> SecretModes { get; } =
+    [
+        SecretProtectionMode.SkipByNameRedactContent,
+        SecretProtectionMode.SkipFile,
+        SecretProtectionMode.RedactContent,
+        SecretProtectionMode.WarnOnly,
+        SecretProtectionMode.Off
+    ];
+    public IReadOnlyList<GitFilterMode> GitFilterModes { get; } =
+    [
+        GitFilterMode.All, GitFilterMode.Changed, GitFilterMode.Staged, GitFilterMode.SinceRef, GitFilterMode.LastNCommits
+    ];
+    public IReadOnlyList<TokenBudgetPreset> TokenBudgetPresets { get; } =
+    [
+        new("32k tokens", 32_000),
+        new("64k tokens", 64_000),
+        new("100k tokens", 100_000),
+        new("128k tokens", 128_000),
+        new("150k tokens", 150_000),
+        new("200k tokens", 200_000),
+        new("250k tokens", 250_000),
+        new("1M tokens", 1_000_000),
+        new("Custom", null)
+    ];
+
+    // ==================== TARGET MODEL PROFILE & OVERRIDES ====================
+
+    private TargetProfile? _selectedTargetProfile;
+    public TargetProfile? SelectedTargetProfile
+    {
+        get => _selectedTargetProfile;
+        set
+        {
+            if (SetProperty(ref _selectedTargetProfile, value) && value is not null && !_isApplyingProfile)
+            {
+                ApplyTargetProfile(value, clearOverrides: true);
+            }
+        }
+    }
+
+    public bool IsProfileActive => SelectedTargetProfile is { IsCustom: false };
+    public bool IsClaudeProfile => SelectedTargetProfile?.Id.Equals("claude", StringComparison.OrdinalIgnoreCase) == true;
+    public bool IsChatGptProfile => SelectedTargetProfile?.Id.Equals("chatgpt", StringComparison.OrdinalIgnoreCase) == true;
+    public bool IsGeminiProfile => SelectedTargetProfile?.Id.Equals("gemini", StringComparison.OrdinalIgnoreCase) == true;
+    public bool IsManusProfile => SelectedTargetProfile?.Id.Equals("manus", StringComparison.OrdinalIgnoreCase) == true;
+    public bool IsXmlFormat => OutputFormat == OutputFormat.Xml;
+
+    public IReadOnlyCollection<string> ManualOverrides => _manualOverrides;
+    public bool HasAnyManualOverride => IsProfileActive && _manualOverrides.Count > 0;
+    public string OverriddenFieldsSummary =>
+        !IsProfileActive ? "Custom mode (all manual)" :
+        _manualOverrides.Count == 0 ? "All profile fields set to Auto" :
+        $"Manual overrides ({_manualOverrides.Count}): {string.Join(", ", _manualOverrides.OrderBy(x => x))}";
+
+    // Per-field auto/manual badge & reset states
+    public bool IsOutputFormatManual => IsFieldManual("outputFormat");
+    public string OutputFormatBadge => GetFieldBadge("outputFormat");
+    public string OutputFormatNote => SelectedTargetProfile?.GetNote("outputFormat", "Controls how files are formatted for the target model.") ?? "";
+
+    public bool IsSplitModeManual => IsFieldManual("splitStrategy");
+    public string SplitModeBadge => GetFieldBadge("splitStrategy");
+    public string SplitModeNote => SelectedTargetProfile?.GetNote("splitStrategy", "Controls how files are grouped into output bundles.") ?? "";
+
+    public bool IsMaxTokensManual => IsFieldManual("maxTokensPerOutputFile");
+    public string MaxTokensBadge => GetFieldBadge("maxTokensPerOutputFile");
+    public string MaxTokensNote => SelectedTargetProfile?.GetNote("limits", "Optional max tokens per output file. Empty = no limit.") ?? "";
+
+    public bool IsMaxLinesManual => IsFieldManual("maxLinesPerOutputFile");
+    public string MaxLinesBadge => GetFieldBadge("maxLinesPerOutputFile");
+    public string MaxLinesNote => "Optional max total lines per output file (including headers, tags & fences). Empty = no limit.";
+
+    public bool IsMaxCharsManual => IsFieldManual("maxCharsPerOutputFile");
+    public string MaxCharsBadge => GetFieldBadge("maxCharsPerOutputFile");
+    public string MaxCharsNote => "Optional max characters per output file. Empty = no limit.";
+
+    public bool IsMaxSizeMbManual => IsFieldManual("maxSizeMbPerOutputFile");
+    public string MaxSizeMbBadge => GetFieldBadge("maxSizeMbPerOutputFile");
+    public string MaxSizeMbNote => "Optional max MB per output file. Empty = no limit.";
+
+    public bool IsMaxFilesPerChatManual => IsFieldManual("maxFilesPerChat");
+    public string MaxFilesPerChatBadge => GetFieldBadge("maxFilesPerChat");
+    public string MaxFilesPerChatNote => "OPTIONAL INFO ONLY — shows an estimate of chats in Profile Inspector. Never creates batch folders or alters output.";
+
+    public bool IsMaxTotalKbPerChatManual => IsFieldManual("maxTotalKbPerChat");
+    public string MaxTotalKbPerChatBadge => GetFieldBadge("maxTotalKbPerChat");
+    public string MaxTotalKbPerChatNote => "OPTIONAL INFO ONLY — shows estimated chats in Profile Inspector and powers the manual 'Group by total size' button in Batch Helper. Never alters flat output.";
+
+    public bool IsMaxTotalTokensPerChatManual => IsFieldManual("maxTotalTokensPerChat");
+    public string MaxTotalTokensPerChatBadge => GetFieldBadge("maxTotalTokensPerChat");
+    public string MaxTotalTokensPerChatNote => "OPTIONAL INFO ONLY — shows estimated chats by token cap in Profile Inspector and powers 'Group by total size' in Batch Helper.";
+
+    public bool IsReadingModeManual => IsFieldManual("readingMode");
+    public string ReadingModeBadge => GetFieldBadge("readingMode");
+    public string ReadingModeNote => SelectedTargetProfile?.GetNote("readingMode",
+        "InlineContext: chat app injects text into context and truncates at its cap (strict per-file limits). SandboxTool: app stores file in a sandbox and reads via code (limits become soft warnings; Raw Pack recommended). IdeAgent: reads workspace directly.") ?? "";
+
+    public bool IsDeliveryModeManual => IsFieldManual("deliveryMode");
+    public string DeliveryModeBadge => GetFieldBadge("deliveryMode");
+    public string DeliveryModeNote => SelectedTargetProfile?.GetNote("deliveryMode",
+        "BundledFiles: combines files into formatted output bundles. RawPack: preserves original relative paths + MANIFEST.md + optional TASK.md + optional .zip.") ?? "";
+
+    public bool IsTreeInOutputManual => IsFieldManual("treeInOutput");
+    public string TreeInOutputBadge => GetFieldBadge("treeInOutput");
+    public string TreeInOutputNote => SelectedTargetProfile?.GetNote("treeInOutput",
+        "Controls how the project tree is included. DirectoriesOnlyWithCounts caps inline tree in file 1 to 10% of the line limit and writes the full tree to TREE.md.") ?? "";
+
+    public bool IsIncludeEndMarkerManual => IsFieldManual("includeEndMarker");
+    public string IncludeEndMarkerBadge => GetFieldBadge("includeEndMarker");
+    public string IncludeEndMarkerNote => "Appends an END OF EXPORT marker on the last line of each output file to detect silent truncation.";
+
+    public bool IsIncludeTruncationCheckManual => IsFieldManual("includeTruncationCheckText");
+    public string IncludeTruncationCheckBadge => GetFieldBadge("includeTruncationCheckText");
+    public string IncludeTruncationCheckNote => "Appends a short instruction asking the model to report the last visible END marker or file path first.";
+
+    private string _profileDescription = string.Empty;
+    public string ProfileDescription { get => _profileDescription; set => SetProperty(ref _profileDescription, value); }
+
+    private string _profileLimitsNoteEdit = string.Empty;
+    public string ProfileLimitsNoteEdit { get => _profileLimitsNoteEdit; set => SetProperty(ref _profileLimitsNoteEdit, value); }
+
+    private string _profileReadingModeNoteEdit = string.Empty;
+    public string ProfileReadingModeNoteEdit { get => _profileReadingModeNoteEdit; set => SetProperty(ref _profileReadingModeNoteEdit, value); }
+
+    private string _profileOutputFormatNoteEdit = string.Empty;
+    public string ProfileOutputFormatNoteEdit { get => _profileOutputFormatNoteEdit; set => SetProperty(ref _profileOutputFormatNoteEdit, value); }
+
+    public string LimitsStatusBadge => SelectedTargetProfile?.LimitsStatusBadge ?? "manual";
+    public bool HasMeasuredLimits => SelectedTargetProfile?.HasMeasuredLimits == true;
+    public IReadOnlyList<CalibrationRecord> CalibrationHistory => SelectedTargetProfile?.CalibrationHistory ?? [];
+    public bool HasCalibrationHistory => CalibrationHistory.Count > 0;
+
+    public string CompactProfileSummary
+    {
+        get
+        {
+            var name = SelectedTargetProfile?.Name ?? "Custom / Manual";
+            var modeStr = ReadingMode == ProfileReadingMode.SandboxTool ? "Sandbox" :
+                          ReadingMode == ProfileReadingMode.IdeAgent ? "IDE Agent" : "Inline";
+            var fmt = DeliveryMode == ExportDeliveryMode.RawPack ? "Raw Pack" : OutputFormat.ToString();
+            var limitParts = new List<string>();
+            if (TryParsePositiveInt(MaxLinesPerOutputText, out int ml)) limitParts.Add($"{ml:N0} lines/file");
+            if (TryParsePositiveInt(MaxTokensPerFileText, out int mt)) limitParts.Add($"{mt:N0} tok/file");
+            if (TryParsePositiveInt(MaxCharsPerOutputText, out int mc)) limitParts.Add($"{mc:N0} chars/file");
+            if (TryParsePositiveDouble(MaxSizeMbPerOutputText, out double ms)) limitParts.Add($"{ms:0.##} MB/file");
+            var limitStr = limitParts.Count > 0 ? string.Join(", ", limitParts) : "no per-file limit";
+            var ovStr = IsProfileActive && _manualOverrides.Count > 0 ? $" · {_manualOverrides.Count} override(s)" : "";
+            return $"Profile: {name} ({modeStr}) · {fmt} · {limitStr}{ovStr}   (click to jump to profile ↓)";
+        }
+    }
+
+    public bool IsTreePlacementManual => IsFieldManual("structureTreePlacement");
+    public string TreePlacementBadge => GetFieldBadge("structureTreePlacement");
+    public string TreePlacementNote => SelectedTargetProfile?.GetNote("structureTreePlacement", "Where to include the project directory tree.") ?? "";
+
+    public bool IsInstructionPlacementManual => IsFieldManual("instructionPlacement");
+    public string InstructionPlacementBadge => GetFieldBadge("instructionPlacement");
+    public string InstructionPlacementNote => SelectedTargetProfile?.GetNote("instructionPlacement", "Where to place your Task / Instructions relative to the code.") ?? "";
+
+    public bool IsUseRelativePathsManual => IsFieldManual("useRelativePaths");
+    public string UseRelativePathsBadge => GetFieldBadge("useRelativePaths");
+    public string UseRelativePathsNote => SelectedTargetProfile?.GetNote("useRelativePaths", "Use relative paths instead of full local paths.") ?? "";
+
+    public bool IsWarnOnInstructionFilesManual => IsFieldManual("warnOnInstructionFiles");
+    public string WarnOnInstructionFilesBadge => GetFieldBadge("warnOnInstructionFiles");
+    public string WarnOnInstructionFilesNote => SelectedTargetProfile?.GetNote("warnOnInstructionFiles", "Warn when repository instruction files (AGENTS.md, .cursorrules, etc.) are present.") ?? "";
+
+    public string HardLimitsNote => SelectedTargetProfile?.GetNote("hardLimitWarnings", "Vendor upload limits and guardrails.") ?? "";
+
+    private bool IsFieldManual(string key) => IsProfileActive && _manualOverrides.Contains(key);
+    private string GetFieldBadge(string key) => !IsProfileActive ? string.Empty : (_manualOverrides.Contains(key) ? "manual" : "auto");
+
+    public void MarkFieldManual(string key)
+    {
+        if (_isApplyingProfile || !IsProfileActive) return;
+        if (_manualOverrides.Add(key))
+            NotifyOverridePropertiesChanged();
+    }
+
+    public void LoadProfilesList(IEnumerable<TargetProfile> profiles, string? selectId = null)
+    {
+        _isApplyingProfile = true;
+        try
+        {
+            TargetProfiles.Clear();
+            foreach (var p in profiles) TargetProfiles.Add(p);
+            var targetId = selectId ?? _selectedTargetProfile?.Id ?? "custom";
+            _selectedTargetProfile = TargetProfiles.FirstOrDefault(p => p.Id.Equals(targetId, StringComparison.OrdinalIgnoreCase))
+                                     ?? TargetProfiles.LastOrDefault();
+            RefreshTaskTemplates();
+        }
+        finally
+        {
+            _isApplyingProfile = false;
+        }
+        NotifyProfileStateChanged();
+    }
+
+    public void ApplyTargetProfile(TargetProfile profile, bool clearOverrides)
+    {
+        _isApplyingProfile = true;
+        try
+        {
+            _selectedTargetProfile = profile;
+            if (clearOverrides) _manualOverrides.Clear();
+
+            if (!profile.IsCustom)
+            {
+                ProfileDescription = profile.Description;
+                ProfileLimitsNoteEdit = profile.GetNote("limits");
+                ProfileReadingModeNoteEdit = profile.GetNote("readingMode");
+                ProfileOutputFormatNoteEdit = profile.GetNote("outputFormat");
+                if (!_manualOverrides.Contains("readingMode")) ReadingMode = profile.ReadingMode;
+                if (!_manualOverrides.Contains("deliveryMode")) DeliveryMode = profile.DeliveryMode;
+                if (!_manualOverrides.Contains("rawPackCreateZip")) RawPackCreateZip = profile.RawPackCreateZip;
+                if (!_manualOverrides.Contains("outputFormat")) OutputFormat = profile.OutputFormat;
+                if (!_manualOverrides.Contains("leanMarkdownHeaders")) LeanMarkdownHeaders = profile.LeanMarkdownHeaders;
+                if (!_manualOverrides.Contains("xmlSchema")) XmlSchema = profile.XmlSchema;
+                if (!_manualOverrides.Contains("structureTreePlacement")) TreePlacement = profile.StructureTreePlacement;
+                if (!_manualOverrides.Contains("treeInOutput")) TreeInOutput = profile.TreeInOutput;
+                if (!_manualOverrides.Contains("instructionPlacement")) InstructionPlacement = profile.InstructionPlacement;
+                if (!_manualOverrides.Contains("defaultSortOrder")) SortOrder = profile.DefaultSortOrder;
+                if (!_manualOverrides.Contains("useRelativePaths")) UseRelativePaths = profile.UseRelativePaths;
+                if (!_manualOverrides.Contains("metaTokens")) MetaTokens = profile.PerFileMetadata.IncludeTokens;
+                if (!_manualOverrides.Contains("metaLines")) MetaLines = profile.PerFileMetadata.IncludeLines;
+                if (!_manualOverrides.Contains("maxLinesPerOutputFile")) MaxLinesPerOutputText = profile.MaxLinesPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!_manualOverrides.Contains("maxTokensPerOutputFile")) MaxTokensPerFileText = profile.MaxTokensPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!_manualOverrides.Contains("maxCharsPerOutputFile")) MaxCharsPerOutputText = profile.MaxCharsPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!_manualOverrides.Contains("maxSizeMbPerOutputFile")) MaxSizeMbPerOutputText = profile.MaxSizeMbPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!_manualOverrides.Contains("maxFilesPerChat")) MaxFilesPerChatText = profile.MaxFilesPerChat?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!_manualOverrides.Contains("maxTotalKbPerChat")) MaxTotalKbPerChatText = profile.MaxTotalKbPerChat?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!_manualOverrides.Contains("maxTotalTokensPerChat")) MaxTotalTokensPerChatText = profile.MaxTotalTokensPerChat?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!_manualOverrides.Contains("safetyMarginPercent")) SafetyMarginPercent = profile.SafetyMarginPercent;
+                if (!_manualOverrides.Contains("keepFoldersTogether")) KeepFoldersTogether = profile.KeepFoldersTogether;
+                if (!_manualOverrides.Contains("includeFileOfMHeader")) IncludeFileOfMHeader = profile.IncludeFileOfMHeader;
+                if (!_manualOverrides.Contains("includeEndMarker")) IncludeEndMarker = profile.IncludeEndMarker;
+                if (!_manualOverrides.Contains("includeTruncationCheckText")) IncludeTruncationCheckText = profile.IncludeTruncationCheckText;
+                if (!_manualOverrides.Contains("splitStrategy")) SplitMode = profile.SplitStrategy;
+                if (!_manualOverrides.Contains("warnOnInstructionFiles")) WarnOnInstructionFiles = profile.WarnOnInstructionFiles;
+            }
+
+            RefreshTaskTemplates();
+        }
+        finally
+        {
+            _isApplyingProfile = false;
+        }
+
+        NotifyProfileStateChanged();
+    }
+
+    public void ResetFieldToProfile(string key)
+    {
+        if (SelectedTargetProfile is null || SelectedTargetProfile.IsCustom) return;
+        _manualOverrides.Remove(key);
+        ApplyTargetProfile(SelectedTargetProfile, clearOverrides: false);
+    }
+
+    public void ResetAllToProfile()
+    {
+        if (SelectedTargetProfile is null) return;
+        ApplyTargetProfile(SelectedTargetProfile, clearOverrides: true);
+    }
+
+    private void RefreshTaskTemplates()
+    {
+        TaskTemplates.Clear();
+        if (SelectedTargetProfile is not null)
+        {
+            foreach (var t in SelectedTargetProfile.TaskTemplates) TaskTemplates.Add(t);
+        }
+    }
+
+    private void NotifyProfileStateChanged()
+    {
+        OnPropertyChanged(nameof(SelectedTargetProfile));
+        OnPropertyChanged(nameof(IsProfileActive));
+        OnPropertyChanged(nameof(IsClaudeProfile));
+        OnPropertyChanged(nameof(IsChatGptProfile));
+        OnPropertyChanged(nameof(IsGeminiProfile));
+        OnPropertyChanged(nameof(IsManusProfile));
+        OnPropertyChanged(nameof(OutputFormatNote));
+        OnPropertyChanged(nameof(SplitModeNote));
+        OnPropertyChanged(nameof(MaxTokensNote));
+        OnPropertyChanged(nameof(TreePlacementNote));
+        OnPropertyChanged(nameof(InstructionPlacementNote));
+        OnPropertyChanged(nameof(UseRelativePathsNote));
+        OnPropertyChanged(nameof(WarnOnInstructionFilesNote));
+        OnPropertyChanged(nameof(HardLimitsNote));
+        OnPropertyChanged(nameof(ReadingModeNote));
+        OnPropertyChanged(nameof(DeliveryModeNote));
+        OnPropertyChanged(nameof(TreeInOutputNote));
+        OnPropertyChanged(nameof(LimitsStatusBadge));
+        OnPropertyChanged(nameof(HasMeasuredLimits));
+        OnPropertyChanged(nameof(CalibrationHistory));
+        OnPropertyChanged(nameof(HasCalibrationHistory));
+        NotifyOverridePropertiesChanged();
+    }
+
+    private void NotifyOverridePropertiesChanged()
+    {
+        OnPropertyChanged(nameof(HasAnyManualOverride));
+        OnPropertyChanged(nameof(OverriddenFieldsSummary));
+        OnPropertyChanged(nameof(CompactProfileSummary));
+        OnPropertyChanged(nameof(IsReadingModeManual));
+        OnPropertyChanged(nameof(ReadingModeBadge));
+        OnPropertyChanged(nameof(IsDeliveryModeManual));
+        OnPropertyChanged(nameof(DeliveryModeBadge));
+        OnPropertyChanged(nameof(IsTreeInOutputManual));
+        OnPropertyChanged(nameof(TreeInOutputBadge));
+        OnPropertyChanged(nameof(IsIncludeEndMarkerManual));
+        OnPropertyChanged(nameof(IncludeEndMarkerBadge));
+        OnPropertyChanged(nameof(IsIncludeTruncationCheckManual));
+        OnPropertyChanged(nameof(IncludeTruncationCheckBadge));
+        OnPropertyChanged(nameof(IsOutputFormatManual));
+        OnPropertyChanged(nameof(OutputFormatBadge));
+        OnPropertyChanged(nameof(IsSplitModeManual));
+        OnPropertyChanged(nameof(SplitModeBadge));
+        OnPropertyChanged(nameof(IsMaxLinesManual));
+        OnPropertyChanged(nameof(MaxLinesBadge));
+        OnPropertyChanged(nameof(IsMaxTokensManual));
+        OnPropertyChanged(nameof(MaxTokensBadge));
+        OnPropertyChanged(nameof(IsMaxCharsManual));
+        OnPropertyChanged(nameof(MaxCharsBadge));
+        OnPropertyChanged(nameof(IsMaxSizeMbManual));
+        OnPropertyChanged(nameof(MaxSizeMbBadge));
+        OnPropertyChanged(nameof(IsMaxFilesPerChatManual));
+        OnPropertyChanged(nameof(MaxFilesPerChatBadge));
+        OnPropertyChanged(nameof(IsMaxTotalKbPerChatManual));
+        OnPropertyChanged(nameof(MaxTotalKbPerChatBadge));
+        OnPropertyChanged(nameof(IsMaxTotalTokensPerChatManual));
+        OnPropertyChanged(nameof(MaxTotalTokensPerChatBadge));
+        OnPropertyChanged(nameof(IsTreePlacementManual));
+        OnPropertyChanged(nameof(TreePlacementBadge));
+        OnPropertyChanged(nameof(IsInstructionPlacementManual));
+        OnPropertyChanged(nameof(InstructionPlacementBadge));
+        OnPropertyChanged(nameof(IsUseRelativePathsManual));
+        OnPropertyChanged(nameof(UseRelativePathsBadge));
+        OnPropertyChanged(nameof(IsWarnOnInstructionFilesManual));
+        OnPropertyChanged(nameof(WarnOnInstructionFilesBadge));
+    }
+
+    // ==================== STANDARD & PROFILE-BOUND PROPERTIES ====================
+
+    private SourcePathItem? _selectedSourcePathItem;
+    public SourcePathItem? SelectedSourcePathItem { get => _selectedSourcePathItem; set => SetProperty(ref _selectedSourcePathItem, value); }
+
+    private string _manualPathText = string.Empty;
+    public string ManualPathText { get => _manualPathText; set { if (SetProperty(ref _manualPathText, value)) ManualPathError = null; } }
+
+    private string? _manualPathError;
+    public string? ManualPathError { get => _manualPathError; set => SetProperty(ref _manualPathError, value); }
+
+    private bool _respectGitIgnore = true;
+    public bool RespectGitIgnore { get => _respectGitIgnore; set => SetProperty(ref _respectGitIgnore, value); }
+
+    private bool _unlimitedDepth = true;
+    public bool UnlimitedDepth { get => _unlimitedDepth; set { if (SetProperty(ref _unlimitedDepth, value)) OnPropertyChanged(nameof(MaxDepthError)); } }
+
+    private string _maxDepthText = "3";
+    public string MaxDepthText { get => _maxDepthText; set { if (SetProperty(ref _maxDepthText, value)) OnPropertyChanged(nameof(MaxDepthError)); } }
+    public string? MaxDepthError => UnlimitedDepth || (int.TryParse(MaxDepthText, out int d) && d >= 1) ? null : "Enter an integer >= 1";
+
+    private string _maxFileSizeMbText = Defaults.DefaultMaxFileSizeMb.ToString(CultureInfo.InvariantCulture);
+    public string MaxFileSizeMbText { get => _maxFileSizeMbText; set { if (SetProperty(ref _maxFileSizeMbText, value)) OnPropertyChanged(nameof(MaxFileSizeError)); } }
+    public string? MaxFileSizeError => double.TryParse(MaxFileSizeMbText, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v > 0 ? null : "Enter a number > 0";
+
+    private SplitMode _splitMode = SplitMode.ByFileCount;
+    public SplitMode SplitMode
+    {
+        get => _splitMode;
+        set
+        {
+            if (SetProperty(ref _splitMode, value))
+            {
+                MarkFieldManual("splitStrategy");
+                OnPropertyChanged(nameof(IsSplitByCount));
+                OnPropertyChanged(nameof(IsSplitByTokens));
+                OnPropertyChanged(nameof(IsSplitBySize));
+                OnPropertyChanged(nameof(IsSplitByFolder));
+            }
+        }
+    }
+
+    public bool IsSplitByCount => SplitMode == SplitMode.ByFileCount;
+    public bool IsSplitByTokens => SplitMode is SplitMode.ByMaxTokens or SplitMode.ByFolder;
+    public bool IsSplitBySize => SplitMode == SplitMode.ByMaxSizeMb;
+    public bool IsSplitByFolder => SplitMode == SplitMode.ByFolder;
+
+    private string _outputFileCountText = Defaults.DefaultOutputFileCount.ToString(CultureInfo.InvariantCulture);
+    public string OutputFileCountText { get => _outputFileCountText; set { if (SetProperty(ref _outputFileCountText, value)) OnPropertyChanged(nameof(OutputFileCountError)); } }
+    public string? OutputFileCountError => !IsSplitByCount || (int.TryParse(OutputFileCountText, out int n) && n >= 1) ? null : "Enter an integer >= 1";
+
+    private TokenBudgetPreset? _selectedTokenBudgetPreset;
+    public TokenBudgetPreset? SelectedTokenBudgetPreset
+    {
+        get => _selectedTokenBudgetPreset;
+        set
+        {
+            if (SetProperty(ref _selectedTokenBudgetPreset, value) && value?.Tokens is int t)
+                MaxTokensPerFileText = t.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    private string _maxLinesPerOutputText = string.Empty;
+    public string MaxLinesPerOutputText
+    {
+        get => _maxLinesPerOutputText;
+        set
+        {
+            if (SetProperty(ref _maxLinesPerOutputText, value))
+            {
+                MarkFieldManual("maxLinesPerOutputFile");
+                OnPropertyChanged(nameof(MaxLinesError));
+                OnPropertyChanged(nameof(CompactProfileSummary));
+            }
+        }
+    }
+    public string? MaxLinesError => string.IsNullOrWhiteSpace(MaxLinesPerOutputText) || TryParsePositiveInt(MaxLinesPerOutputText, out int v) && v >= 10 ? null : "Empty or >= 10";
+
+    private string _maxTokensPerFileText = string.Empty;
+    public string MaxTokensPerFileText
+    {
+        get => _maxTokensPerFileText;
+        set
+        {
+            if (SetProperty(ref _maxTokensPerFileText, value))
+            {
+                MarkFieldManual("maxTokensPerOutputFile");
+                OnPropertyChanged(nameof(MaxTokensError));
+                OnPropertyChanged(nameof(EffectiveTokenBudgetDisplay));
+                OnPropertyChanged(nameof(CompactProfileSummary));
+            }
+        }
+    }
+
+    public string? MaxTokensError => string.IsNullOrWhiteSpace(MaxTokensPerFileText) || (TryParsePositiveInt(MaxTokensPerFileText, out int t) && t >= 100) ? null : "Empty or >= 100";
+
+    private string _maxCharsPerOutputText = string.Empty;
+    public string MaxCharsPerOutputText
+    {
+        get => _maxCharsPerOutputText;
+        set
+        {
+            if (SetProperty(ref _maxCharsPerOutputText, value))
+            {
+                MarkFieldManual("maxCharsPerOutputFile");
+                OnPropertyChanged(nameof(MaxCharsError));
+                OnPropertyChanged(nameof(CompactProfileSummary));
+            }
+        }
+    }
+    public string? MaxCharsError => string.IsNullOrWhiteSpace(MaxCharsPerOutputText) || (TryParsePositiveInt(MaxCharsPerOutputText, out int c) && c >= 200) ? null : "Empty or >= 200";
+
+    private string _maxFilesPerChatText = string.Empty;
+    public string MaxFilesPerChatText
+    {
+        get => _maxFilesPerChatText;
+        set
+        {
+            if (SetProperty(ref _maxFilesPerChatText, value))
+            {
+                MarkFieldManual("maxFilesPerChat");
+                OnPropertyChanged(nameof(MaxFilesPerChatError));
+            }
+        }
+    }
+    public string? MaxFilesPerChatError => string.IsNullOrWhiteSpace(MaxFilesPerChatText) || TryParsePositiveInt(MaxFilesPerChatText, out _) ? null : "Empty or >= 1";
+
+    private string _maxTotalKbPerChatText = string.Empty;
+    public string MaxTotalKbPerChatText
+    {
+        get => _maxTotalKbPerChatText;
+        set
+        {
+            if (SetProperty(ref _maxTotalKbPerChatText, value))
+            {
+                MarkFieldManual("maxTotalKbPerChat");
+                OnPropertyChanged(nameof(MaxTotalKbPerChatError));
+            }
+        }
+    }
+    public string? MaxTotalKbPerChatError => string.IsNullOrWhiteSpace(MaxTotalKbPerChatText) || TryParsePositiveDouble(MaxTotalKbPerChatText, out _) ? null : "Empty or > 0 KB";
+
+    private string _maxTotalTokensPerChatText = string.Empty;
+    public string MaxTotalTokensPerChatText
+    {
+        get => _maxTotalTokensPerChatText;
+        set
+        {
+            if (SetProperty(ref _maxTotalTokensPerChatText, value))
+            {
+                MarkFieldManual("maxTotalTokensPerChat");
+                OnPropertyChanged(nameof(MaxTotalTokensPerChatError));
+            }
+        }
+    }
+    public string? MaxTotalTokensPerChatError => string.IsNullOrWhiteSpace(MaxTotalTokensPerChatText) || TryParsePositiveInt(MaxTotalTokensPerChatText, out _) ? null : "Empty or >= 1";
+
+    private bool _keepFoldersTogether;
+    public bool KeepFoldersTogether
+    {
+        get => _keepFoldersTogether;
+        set { if (SetProperty(ref _keepFoldersTogether, value)) MarkFieldManual("keepFoldersTogether"); }
+    }
+
+    private bool _includeFileOfMHeader = true;
+    public bool IncludeFileOfMHeader
+    {
+        get => _includeFileOfMHeader;
+        set { if (SetProperty(ref _includeFileOfMHeader, value)) MarkFieldManual("includeFileOfMHeader"); }
+    }
+
+    private int _safetyMarginPercent = 20;
+    public int SafetyMarginPercent
+    {
+        get => _safetyMarginPercent;
+        set
+        {
+            if (SetProperty(ref _safetyMarginPercent, Math.Clamp(value, 0, 60)))
+            {
+                MarkFieldManual("safetyMarginPercent");
+                OnPropertyChanged(nameof(EffectiveTokenBudgetDisplay));
+            }
+        }
+    }
+
+    public string EffectiveTokenBudgetDisplay
+    {
+        get
+        {
+            if (!TryParsePositiveInt(MaxTokensPerFileText, out int raw)) return "No token limit";
+            int eff = ProfileAnalyzerService.GetEffectiveTokenBudget(raw, SafetyMarginPercent);
+            return $"Effective token cap: ~{eff:N0} tok ({SafetyMarginPercent}% margin)";
+        }
+    }
+
+    private string _maxSizeMbPerOutputText = string.Empty;
+    public string MaxSizeMbPerOutputText
+    {
+        get => _maxSizeMbPerOutputText;
+        set
+        {
+            if (SetProperty(ref _maxSizeMbPerOutputText, value))
+            {
+                MarkFieldManual("maxSizeMbPerOutputFile");
+                OnPropertyChanged(nameof(MaxOutputSizeError));
+                OnPropertyChanged(nameof(CompactProfileSummary));
+            }
+        }
+    }
+    public string? MaxOutputSizeError => string.IsNullOrWhiteSpace(MaxSizeMbPerOutputText) || TryParsePositiveDouble(MaxSizeMbPerOutputText, out _) ? null : "Empty or > 0 MB";
+
+    public static bool TryParsePositiveInt(string? text, out int value)
+    {
+        value = 0;
+        return !string.IsNullOrWhiteSpace(text) && int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && value > 0;
+    }
+
+    public static bool TryParsePositiveDouble(string? text, out double value)
+    {
+        value = 0;
+        return !string.IsNullOrWhiteSpace(text) && double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value > 0;
+    }
+
+    public void SaveCurrentValuesIntoSelectedProfile()
+    {
+        if (SelectedTargetProfile is null || SelectedTargetProfile.IsCustom) return;
+        SelectedTargetProfile.Description = ProfileDescription?.Trim() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(ProfileLimitsNoteEdit)) SelectedTargetProfile.Notes["limits"] = ProfileLimitsNoteEdit.Trim();
+        if (!string.IsNullOrWhiteSpace(ProfileReadingModeNoteEdit)) SelectedTargetProfile.Notes["readingMode"] = ProfileReadingModeNoteEdit.Trim();
+        if (!string.IsNullOrWhiteSpace(ProfileOutputFormatNoteEdit)) SelectedTargetProfile.Notes["outputFormat"] = ProfileOutputFormatNoteEdit.Trim();
+        SelectedTargetProfile.ReadingMode = ReadingMode;
+        SelectedTargetProfile.DeliveryMode = DeliveryMode;
+        SelectedTargetProfile.RawPackCreateZip = RawPackCreateZip;
+        SelectedTargetProfile.OutputFormat = OutputFormat;
+        SelectedTargetProfile.LeanMarkdownHeaders = LeanMarkdownHeaders;
+        SelectedTargetProfile.XmlSchema = XmlSchema;
+        SelectedTargetProfile.StructureTreePlacement = TreePlacement;
+        SelectedTargetProfile.TreeInOutput = TreeInOutput;
+        SelectedTargetProfile.InstructionPlacement = InstructionPlacement;
+        SelectedTargetProfile.DefaultSortOrder = SortOrder;
+        SelectedTargetProfile.UseRelativePaths = UseRelativePaths;
+        SelectedTargetProfile.PerFileMetadata.IncludeTokens = MetaTokens;
+        SelectedTargetProfile.PerFileMetadata.IncludeLines = MetaLines;
+        SelectedTargetProfile.MaxLinesPerOutputFile = TryParsePositiveInt(MaxLinesPerOutputText, out int ml) ? ml : null;
+        SelectedTargetProfile.MaxTokensPerOutputFile = TryParsePositiveInt(MaxTokensPerFileText, out int mt) ? mt : null;
+        SelectedTargetProfile.MaxCharsPerOutputFile = TryParsePositiveInt(MaxCharsPerOutputText, out int mc) ? mc : null;
+        SelectedTargetProfile.MaxSizeMbPerOutputFile = TryParsePositiveDouble(MaxSizeMbPerOutputText, out double ms) ? ms : null;
+        SelectedTargetProfile.MaxFilesPerChat = TryParsePositiveInt(MaxFilesPerChatText, out int mf) ? mf : null;
+        SelectedTargetProfile.MaxTotalKbPerChat = TryParsePositiveDouble(MaxTotalKbPerChatText, out double mtkb) ? mtkb : null;
+        SelectedTargetProfile.MaxTotalTokensPerChat = TryParsePositiveInt(MaxTotalTokensPerChatText, out int mttok) ? mttok : null;
+        SelectedTargetProfile.SafetyMarginPercent = SafetyMarginPercent;
+        SelectedTargetProfile.KeepFoldersTogether = KeepFoldersTogether;
+        SelectedTargetProfile.IncludeFileOfMHeader = IncludeFileOfMHeader;
+        SelectedTargetProfile.IncludeEndMarker = IncludeEndMarker;
+        SelectedTargetProfile.IncludeTruncationCheckText = IncludeTruncationCheckText;
+        SelectedTargetProfile.SplitStrategy = SplitMode;
+        SelectedTargetProfile.WarnOnInstructionFiles = WarnOnInstructionFiles;
+        SelectedTargetProfile.LimitsVerified = true;
+        _manualOverrides.Clear();
+        NotifyProfileStateChanged();
+    }
+
+    private string _outputPrefix = Defaults.DefaultOutputPrefix;
+    public string OutputPrefix { get => _outputPrefix; set => SetProperty(ref _outputPrefix, value); }
+
+    private string _outputDirectory = Defaults.GetDefaultExportFilesDirectory();
+    public string OutputDirectory { get => _outputDirectory; set => SetProperty(ref _outputDirectory, value); }
+
+    private ProfileReadingMode _readingMode = ProfileReadingMode.InlineContext;
+    public ProfileReadingMode ReadingMode
+    {
+        get => _readingMode;
+        set
+        {
+            if (SetProperty(ref _readingMode, value))
+            {
+                MarkFieldManual("readingMode");
+                OnPropertyChanged(nameof(CompactProfileSummary));
+            }
+        }
+    }
+
+    private ExportDeliveryMode _deliveryMode = ExportDeliveryMode.BundledFiles;
+    public ExportDeliveryMode DeliveryMode
+    {
+        get => _deliveryMode;
+        set
+        {
+            if (SetProperty(ref _deliveryMode, value))
+            {
+                MarkFieldManual("deliveryMode");
+                OnPropertyChanged(nameof(IsRawPackDelivery));
+                OnPropertyChanged(nameof(CompactProfileSummary));
+            }
+        }
+    }
+    public bool IsRawPackDelivery => DeliveryMode == ExportDeliveryMode.RawPack;
+
+    private bool _rawPackCreateZip = true;
+    public bool RawPackCreateZip
+    {
+        get => _rawPackCreateZip;
+        set { if (SetProperty(ref _rawPackCreateZip, value)) MarkFieldManual("rawPackCreateZip"); }
+    }
+
+    private bool _leanMarkdownHeaders;
+    public bool LeanMarkdownHeaders
+    {
+        get => _leanMarkdownHeaders;
+        set { if (SetProperty(ref _leanMarkdownHeaders, value)) MarkFieldManual("leanMarkdownHeaders"); }
+    }
+
+    private TreeInOutputMode _treeInOutput = TreeInOutputMode.Full;
+    public TreeInOutputMode TreeInOutput
+    {
+        get => _treeInOutput;
+        set { if (SetProperty(ref _treeInOutput, value)) MarkFieldManual("treeInOutput"); }
+    }
+
+    private bool _includeEndMarker;
+    public bool IncludeEndMarker
+    {
+        get => _includeEndMarker;
+        set { if (SetProperty(ref _includeEndMarker, value)) MarkFieldManual("includeEndMarker"); }
+    }
+
+    private bool _includeTruncationCheckText;
+    public bool IncludeTruncationCheckText
+    {
+        get => _includeTruncationCheckText;
+        set { if (SetProperty(ref _includeTruncationCheckText, value)) MarkFieldManual("includeTruncationCheckText"); }
+    }
+
+    private OutputFormat _outputFormat = OutputFormat.PlainText;
+    public OutputFormat OutputFormat
+    {
+        get => _outputFormat;
+        set
+        {
+            if (SetProperty(ref _outputFormat, value))
+            {
+                MarkFieldManual("outputFormat");
+                OnPropertyChanged(nameof(IsXmlFormat));
+            }
+        }
+    }
+
+    private XmlSchemaKind _xmlSchema = XmlSchemaKind.SimpleFileTags;
+    public XmlSchemaKind XmlSchema
+    {
+        get => _xmlSchema;
+        set { if (SetProperty(ref _xmlSchema, value)) MarkFieldManual("xmlSchema"); }
+    }
+
+    private StructureTreePlacement _treePlacement = StructureTreePlacement.None;
+    public StructureTreePlacement TreePlacement
+    {
+        get => _treePlacement;
+        set { if (SetProperty(ref _treePlacement, value)) MarkFieldManual("structureTreePlacement"); }
+    }
+
+    private InstructionPlacement _instructionPlacement = InstructionPlacement.End;
+    public InstructionPlacement InstructionPlacement
+    {
+        get => _instructionPlacement;
+        set { if (SetProperty(ref _instructionPlacement, value)) MarkFieldManual("instructionPlacement"); }
+    }
+
+    private FileSortOrder _sortOrder = FileSortOrder.ByPath;
+    public FileSortOrder SortOrder { get => _sortOrder; set => SetProperty(ref _sortOrder, value); }
+
+    private SecretProtectionMode _secretMode = SecretProtectionMode.SkipByNameRedactContent;
+    public SecretProtectionMode SecretMode { get => _secretMode; set => SetProperty(ref _secretMode, value); }
+
+    // Task / Instructions box + profile-specific extras
+    private string _taskInstructions = string.Empty;
+    public string TaskInstructions { get => _taskInstructions; set => SetProperty(ref _taskInstructions, value); }
+
+    private bool _claudeAskToQuoteFirst;
+    public bool ClaudeAskToQuoteFirst { get => _claudeAskToQuoteFirst; set => SetProperty(ref _claudeAskToQuoteFirst, value); }
+
+    private string _geminiFinalConstraints = string.Empty;
+    public string GeminiFinalConstraints { get => _geminiFinalConstraints; set => SetProperty(ref _geminiFinalConstraints, value); }
+
+    private bool _warnOnInstructionFiles;
+    public bool WarnOnInstructionFiles
+    {
+        get => _warnOnInstructionFiles;
+        set { if (SetProperty(ref _warnOnInstructionFiles, value)) MarkFieldManual("warnOnInstructionFiles"); }
+    }
+
+    private InstructionFileHandling _instructionFileHandling = InstructionFileHandling.Warn;
+    public InstructionFileHandling InstructionFileHandling { get => _instructionFileHandling; set => SetProperty(ref _instructionFileHandling, value); }
+
+    private ChatGptPlan _chatGptPlan = ChatGptPlan.GoPlus;
+    public ChatGptPlan ChatGptPlan { get => _chatGptPlan; set => SetProperty(ref _chatGptPlan, value); }
+
+    // Cleanup options
+    private bool _removeBlankLines;
+    public bool RemoveBlankLines { get => _removeBlankLines; set => SetProperty(ref _removeBlankLines, value); }
+    private bool _collapseBlankLines;
+    public bool CollapseBlankLines { get => _collapseBlankLines; set => SetProperty(ref _collapseBlankLines, value); }
+    private bool _trimTrailingWhitespace;
+    public bool TrimTrailingWhitespace { get => _trimTrailingWhitespace; set => SetProperty(ref _trimTrailingWhitespace, value); }
+    private bool _stripComments;
+    public bool StripComments { get => _stripComments; set => SetProperty(ref _stripComments, value); }
+    private bool _normalizeLineEndings;
+    public bool NormalizeLineEndings { get => _normalizeLineEndings; set => SetProperty(ref _normalizeLineEndings, value); }
+    private bool _convertTabsToSpaces;
+    public bool ConvertTabsToSpaces { get => _convertTabsToSpaces; set => SetProperty(ref _convertTabsToSpaces, value); }
+
+    // Metadata options
+    private bool _metaSize;
+    public bool MetaSize { get => _metaSize; set => SetProperty(ref _metaSize, value); }
+    private bool _metaLines;
+    public bool MetaLines { get => _metaLines; set { if (SetProperty(ref _metaLines, value)) MarkFieldManual("metaLines"); } }
+    private bool _metaLastModified;
+    public bool MetaLastModified { get => _metaLastModified; set => SetProperty(ref _metaLastModified, value); }
+    private bool _metaTokens;
+    public bool MetaTokens { get => _metaTokens; set { if (SetProperty(ref _metaTokens, value)) MarkFieldManual("metaTokens"); } }
+    private bool _metaSha256;
+    public bool MetaSha256 { get => _metaSha256; set => SetProperty(ref _metaSha256, value); }
+    private bool _includeLineNumbers;
+    public bool IncludeLineNumbers { get => _includeLineNumbers; set => SetProperty(ref _includeLineNumbers, value); }
+    private bool _useRelativePaths;
+    public bool UseRelativePaths { get => _useRelativePaths; set { if (SetProperty(ref _useRelativePaths, value)) MarkFieldManual("useRelativePaths"); } }
+
+    // Noise & Dedupe
+    private bool _deduplicateByHash;
+    public bool DeduplicateByHash { get => _deduplicateByHash; set => SetProperty(ref _deduplicateByHash, value); }
+    private bool _skipMinifiedOrGenerated;
+    public bool SkipMinifiedOrGenerated { get => _skipMinifiedOrGenerated; set => SetProperty(ref _skipMinifiedOrGenerated, value); }
+
+    // Git
+    private GitFilterMode _gitFilterMode = GitFilterMode.All;
+    public GitFilterMode GitFilterMode
+    {
+        get => _gitFilterMode;
+        set
+        {
+            if (SetProperty(ref _gitFilterMode, value))
+            {
+                OnPropertyChanged(nameof(IsGitSinceRef));
+                OnPropertyChanged(nameof(IsGitLastN));
+            }
+        }
+    }
+    public bool IsGitSinceRef => GitFilterMode == GitFilterMode.SinceRef;
+    public bool IsGitLastN => GitFilterMode == GitFilterMode.LastNCommits;
+
+    private string _gitSinceRef = "HEAD~1";
+    public string GitSinceRef { get => _gitSinceRef; set => SetProperty(ref _gitSinceRef, value); }
+    private string _gitLastNCommitsText = "5";
+    public string GitLastNCommitsText { get => _gitLastNCommitsText; set => SetProperty(ref _gitLastNCommitsText, value); }
+    private bool _includeGitDiff;
+    public bool IncludeGitDiff { get => _includeGitDiff; set => SetProperty(ref _includeGitDiff, value); }
+    private bool _gitDiffSeparateFile;
+    public bool GitDiffSeparateFile { get => _gitDiffSeparateFile; set => SetProperty(ref _gitDiffSeparateFile, value); }
+
+    private bool _skipIfUnchanged;
+    public bool SkipIfUnchanged { get => _skipIfUnchanged; set => SetProperty(ref _skipIfUnchanged, value); }
+    private bool _treeInSeparateFile;
+    public bool TreeInSeparateFile { get => _treeInSeparateFile; set => SetProperty(ref _treeInSeparateFile, value); }
+
+    public ExportFilesViewModel()
+    {
+        _selectedTokenBudgetPreset = TokenBudgetPresets[3]; // 128k
+    }
+
+    public int AddPaths(IEnumerable<string> paths)
+    {
+        int added = 0;
+        foreach (var raw in paths)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var cleaned = raw.Trim().Trim('"');
+            if (!File.Exists(cleaned) && !Directory.Exists(cleaned)) continue;
+            var full = Path.GetFullPath(cleaned);
+            if (!SourcePaths.Any(p => string.Equals(p, full, StringComparison.OrdinalIgnoreCase)))
+            {
+                SourcePaths.Add(full);
+                SourcePathItems.Add(CreatePathItem(full));
+                added++;
+            }
+        }
+        return added;
+    }
+
+    public bool TryAddManualPath(out string? addedPath, out string? error)
+    {
+        addedPath = null;
+        var raw = ManualPathText?.Trim().Trim('"') ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(raw)) { error = "Enter a file or folder path."; ManualPathError = error; return false; }
+        try
+        {
+            if (!Directory.Exists(raw) && !File.Exists(raw)) { error = $"Path not found: {raw}"; ManualPathError = error; return false; }
+            var full = Path.GetFullPath(raw);
+            if (SourcePaths.Any(p => string.Equals(p, full, StringComparison.OrdinalIgnoreCase))) { error = "Path is already in the list."; ManualPathError = error; return false; }
+            SourcePaths.Add(full);
+            SourcePathItems.Add(CreatePathItem(full));
+            ManualPathText = string.Empty;
+            ManualPathError = null;
+            addedPath = full;
+            error = null;
+            return true;
+        }
+        catch (Exception ex) { error = $"Invalid path: {ex.Message}"; ManualPathError = error; return false; }
+    }
+
+    public int AddExtensions(IEnumerable<string> extensions)
+    {
+        int added = 0;
+        foreach (var raw in extensions)
+        {
+            var val = raw?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(val)) continue;
+            if (!val.StartsWith('.')) val = "." + val;
+            if (!Extensions.Any(e => string.Equals(e, val, StringComparison.OrdinalIgnoreCase))) { Extensions.Add(val); added++; }
+        }
+        return added;
+    }
+
+    public void RemoveSelectedPath()
+    {
+        if (SelectedSourcePathItem is not null)
+        {
+            SourcePaths.Remove(SelectedSourcePathItem.Path);
+            SourcePathItems.Remove(SelectedSourcePathItem);
+            SelectedSourcePathItem = null;
+        }
+    }
+
+    public void ClearAllPaths()
+    {
+        SourcePaths.Clear();
+        SourcePathItems.Clear();
+        SelectedSourcePathItem = null;
+    }
+
+    public void RestorePaths(IEnumerable<string> paths)
+    {
+        ClearAllPaths();
+        foreach (var p in paths)
+        {
+            if (!string.IsNullOrWhiteSpace(p) && !SourcePaths.Any(x => string.Equals(x, p, StringComparison.OrdinalIgnoreCase)))
+            {
+                SourcePaths.Add(p);
+                SourcePathItems.Add(CreatePathItem(p));
+            }
+        }
+    }
+
+    private SourcePathItem CreatePathItem(string path)
+    {
+        var st = _gitService.GetRepoStatus(path);
+        var badge = st.IsGitRepo ? $"git: {st.Branch}{(st.IsDirty ? " *" : "")}" : string.Empty;
+        return new SourcePathItem(path, badge);
+    }
+
+    public void ResetToDefaults(string? defaultOutDir = null)
+    {
+        _isApplyingProfile = true;
+        try
+        {
+            ClearAllPaths();
+            ReplaceCollection(Extensions, [".cs", ".ts", ".html", ".scss", ".json"]);
+            UnlimitedDepth = true;
+            MaxDepthText = "3";
+            ReplaceCollection(ExcludedDirectories, Defaults.ExcludedDirectories);
+            ExcludedFiles.Clear();
+            IncludeGlobs.Clear();
+            RespectGitIgnore = true;
+            MaxFileSizeMbText = Defaults.DefaultMaxFileSizeMb.ToString(CultureInfo.InvariantCulture);
+            OutputFileCountText = Defaults.DefaultOutputFileCount.ToString(CultureInfo.InvariantCulture);
+            MaxSizeMbPerOutputText = "2";
+            OutputPrefix = Defaults.DefaultOutputPrefix;
+            OutputDirectory = string.IsNullOrWhiteSpace(defaultOutDir) ? Defaults.GetDefaultExportFilesDirectory() : defaultOutDir;
+            SortOrder = FileSortOrder.ByPath;
+            SecretMode = SecretProtectionMode.SkipByNameRedactContent;
+            TaskInstructions = string.Empty;
+            ClaudeAskToQuoteFirst = false;
+            GeminiFinalConstraints = string.Empty;
+            InstructionFileHandling = InstructionFileHandling.Warn;
+            RemoveBlankLines = CollapseBlankLines = TrimTrailingWhitespace = StripComments = NormalizeLineEndings = ConvertTabsToSpaces = false;
+            MetaSize = MetaLastModified = MetaSha256 = IncludeLineNumbers = false;
+            DeduplicateByHash = SkipMinifiedOrGenerated = false;
+            GitFilterMode = GitFilterMode.All;
+            GitSinceRef = "HEAD~1";
+            GitLastNCommitsText = "5";
+            IncludeGitDiff = GitDiffSeparateFile = SkipIfUnchanged = TreeInSeparateFile = false;
+        }
+        finally
+        {
+            _isApplyingProfile = false;
+        }
+
+        if (SelectedTargetProfile is not null && !SelectedTargetProfile.IsCustom)
+        {
+            ApplyTargetProfile(SelectedTargetProfile, clearOverrides: true);
+        }
+        else
+        {
+            _manualOverrides.Clear();
+            SplitMode = SplitMode.ByFileCount;
+            OutputFormat = OutputFormat.PlainText;
+            XmlSchema = XmlSchemaKind.SimpleFileTags;
+            TreePlacement = StructureTreePlacement.None;
+            InstructionPlacement = InstructionPlacement.End;
+            UseRelativePaths = false;
+            MetaTokens = MetaLines = false;
+            MaxTokensPerFileText = "128000";
+            SafetyMarginPercent = 20;
+            WarnOnInstructionFiles = false;
+            NotifyProfileStateChanged();
+        }
+    }
+
+    public void LoadFromSettings(ExportFilesSettings s)
+    {
+        _isApplyingProfile = true;
+        try
+        {
+            RestorePaths(s.SourcePaths);
+            ReplaceCollection(Extensions, s.Extensions.Count > 0 ? s.Extensions : [".cs", ".ts", ".html", ".scss", ".json"]);
+            UnlimitedDepth = s.UnlimitedDepth;
+            MaxDepthText = (s.MaxDepth >= 1 ? s.MaxDepth : 3).ToString(CultureInfo.InvariantCulture);
+            ReplaceCollection(ExcludedDirectories, s.ExcludedDirectories.Count > 0 ? s.ExcludedDirectories : Defaults.ExcludedDirectories);
+            ReplaceCollection(ExcludedFiles, s.ExcludedFiles);
+            ReplaceCollection(IncludeGlobs, s.IncludeGlobs);
+            RespectGitIgnore = s.RespectGitIgnore;
+            MaxFileSizeMbText = (s.MaxFileSizeMb > 0 ? s.MaxFileSizeMb : Defaults.DefaultMaxFileSizeMb).ToString(CultureInfo.InvariantCulture);
+            SplitMode = s.SplitMode;
+            OutputFileCountText = (s.OutputFileCount >= 1 ? s.OutputFileCount : 1).ToString(CultureInfo.InvariantCulture);
+            MaxLinesPerOutputText = s.MaxLinesPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxTokensPerFileText = s.MaxTokensPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxCharsPerOutputText = s.MaxCharsPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxSizeMbPerOutputText = s.MaxSizeMbPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxFilesPerChatText = s.MaxFilesPerChat?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxTotalKbPerChatText = s.MaxTotalKbPerChat?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxTotalTokensPerChatText = s.MaxTotalTokensPerChat?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            SafetyMarginPercent = Math.Clamp(s.SafetyMarginPercent, 0, 60);
+            KeepFoldersTogether = s.KeepFoldersTogether;
+            IncludeFileOfMHeader = s.IncludeFileOfMHeader;
+            OutputPrefix = string.IsNullOrWhiteSpace(s.OutputPrefix) ? Defaults.DefaultOutputPrefix : s.OutputPrefix;
+            OutputDirectory = string.IsNullOrWhiteSpace(s.OutputDirectory) ? Defaults.GetDefaultExportFilesDirectory() : s.OutputDirectory;
+            ReadingMode = s.ReadingMode;
+            DeliveryMode = s.DeliveryMode;
+            RawPackCreateZip = s.RawPackCreateZip;
+            LeanMarkdownHeaders = s.LeanMarkdownHeaders;
+            TreeInOutput = s.TreeInOutput;
+            IncludeEndMarker = s.IncludeEndMarker;
+            IncludeTruncationCheckText = s.IncludeTruncationCheckText;
+            OutputFormat = s.OutputFormat;
+            XmlSchema = s.XmlSchema;
+            TreePlacement = s.TreePlacement;
+            InstructionPlacement = s.InstructionPlacement;
+            SortOrder = s.SortOrder;
+            SecretMode = s.SecretMode;
+
+            TaskInstructions = s.TaskInstructions ?? string.Empty;
+            ClaudeAskToQuoteFirst = s.ClaudeAskToQuoteFirst;
+            GeminiFinalConstraints = s.GeminiFinalConstraints ?? string.Empty;
+            WarnOnInstructionFiles = s.WarnOnInstructionFiles;
+            InstructionFileHandling = s.InstructionFileHandling;
+            ChatGptPlan = s.ChatGptPlan;
+
+            RemoveBlankLines = s.Cleanup.RemoveBlankLines;
+            CollapseBlankLines = s.Cleanup.CollapseBlankLines;
+            TrimTrailingWhitespace = s.Cleanup.TrimTrailingWhitespace;
+            StripComments = s.Cleanup.StripComments;
+            NormalizeLineEndings = s.Cleanup.NormalizeLineEndings;
+            ConvertTabsToSpaces = s.Cleanup.ConvertTabsToSpaces;
+
+            MetaSize = s.Metadata.IncludeSize;
+            MetaLines = s.Metadata.IncludeLines;
+            MetaLastModified = s.Metadata.IncludeLastModified;
+            MetaTokens = s.Metadata.IncludeTokens;
+            MetaSha256 = s.Metadata.IncludeSha256;
+            IncludeLineNumbers = s.Metadata.IncludeLineNumbers;
+            UseRelativePaths = s.Metadata.UseRelativePaths;
+
+            DeduplicateByHash = s.DeduplicateByHash;
+            SkipMinifiedOrGenerated = s.SkipMinifiedOrGenerated;
+            GitFilterMode = s.GitFilterMode;
+            GitSinceRef = string.IsNullOrWhiteSpace(s.GitSinceRef) ? "HEAD~1" : s.GitSinceRef;
+            GitLastNCommitsText = Math.Max(1, s.GitLastNCommits).ToString(CultureInfo.InvariantCulture);
+            IncludeGitDiff = s.IncludeGitDiff;
+            GitDiffSeparateFile = s.GitDiffSeparateFile;
+            SkipIfUnchanged = s.SkipIfUnchanged;
+            TreeInSeparateFile = s.TreeInSeparateFile;
+
+            _manualOverrides.Clear();
+            foreach (var ov in s.ManualOverrides) _manualOverrides.Add(ov);
+
+            if (TargetProfiles.Count > 0)
+            {
+                _selectedTargetProfile = TargetProfiles.FirstOrDefault(p => p.Id.Equals(s.TargetProfileId, StringComparison.OrdinalIgnoreCase))
+                                         ?? TargetProfiles.Last();
+                RefreshTaskTemplates();
+            }
+        }
+        finally
+        {
+            _isApplyingProfile = false;
+        }
+
+        // Re-sync all non-overridden ("auto") fields from the active profile so migrated defaults take effect immediately
+        if (_selectedTargetProfile is { IsCustom: false })
+        {
+            ApplyTargetProfile(_selectedTargetProfile, clearOverrides: false);
+        }
+        else
+        {
+            NotifyProfileStateChanged();
+        }
+    }
+
+    public ExportFilesSettings ToSettings() => new()
+    {
+        TargetProfileId = SelectedTargetProfile?.Id ?? "custom",
+        ManualOverrides = [.. _manualOverrides],
+        SourcePaths = [.. SourcePaths],
+        Extensions = [.. Extensions],
+        UnlimitedDepth = UnlimitedDepth,
+        MaxDepth = int.TryParse(MaxDepthText, out int d) && d >= 1 ? d : 3,
+        ExcludedDirectories = [.. ExcludedDirectories],
+        ExcludedFiles = [.. ExcludedFiles],
+        IncludeGlobs = [.. IncludeGlobs],
+        RespectGitIgnore = RespectGitIgnore,
+        MaxFileSizeMb = double.TryParse(MaxFileSizeMbText, NumberStyles.Float, CultureInfo.InvariantCulture, out double sz) && sz > 0 ? sz : Defaults.DefaultMaxFileSizeMb,
+        SplitMode = SplitMode,
+        OutputFileCount = int.TryParse(OutputFileCountText, out int cnt) && cnt >= 1 ? cnt : 1,
+        MaxLinesPerOutputFile = TryParsePositiveInt(MaxLinesPerOutputText, out int ml) ? ml : null,
+        MaxTokensPerOutputFile = TryParsePositiveInt(MaxTokensPerFileText, out int mt) ? mt : null,
+        MaxCharsPerOutputFile = TryParsePositiveInt(MaxCharsPerOutputText, out int mc) ? mc : null,
+        MaxSizeMbPerOutputFile = TryParsePositiveDouble(MaxSizeMbPerOutputText, out double ms) ? ms : null,
+        MaxFilesPerChat = TryParsePositiveInt(MaxFilesPerChatText, out int mf) ? mf : null,
+        MaxTotalKbPerChat = TryParsePositiveDouble(MaxTotalKbPerChatText, out double mtkb) ? mtkb : null,
+        MaxTotalTokensPerChat = TryParsePositiveInt(MaxTotalTokensPerChatText, out int mttok) ? mttok : null,
+        MaxTokensPerFile = TryParsePositiveInt(MaxTokensPerFileText, out int mt2) ? mt2 : 128_000,
+        SafetyMarginPercent = SafetyMarginPercent,
+        KeepFoldersTogether = KeepFoldersTogether,
+        IncludeFileOfMHeader = IncludeFileOfMHeader,
+        OutputPrefix = string.IsNullOrWhiteSpace(OutputPrefix) ? Defaults.DefaultOutputPrefix : OutputPrefix.Trim(),
+        OutputDirectory = string.IsNullOrWhiteSpace(OutputDirectory) ? Defaults.GetDefaultExportFilesDirectory() : OutputDirectory.Trim(),
+        ReadingMode = ReadingMode,
+        DeliveryMode = DeliveryMode,
+        RawPackCreateZip = RawPackCreateZip,
+        LeanMarkdownHeaders = LeanMarkdownHeaders,
+        TreeInOutput = TreeInOutput,
+        IncludeEndMarker = IncludeEndMarker,
+        IncludeTruncationCheckText = IncludeTruncationCheckText,
+        OutputFormat = OutputFormat,
+        XmlSchema = XmlSchema,
+        TreePlacement = TreePlacement,
+        InstructionPlacement = InstructionPlacement,
+        SortOrder = SortOrder,
+        SecretMode = SecretMode,
+        TaskInstructions = TaskInstructions,
+        ClaudeAskToQuoteFirst = ClaudeAskToQuoteFirst,
+        GeminiFinalConstraints = GeminiFinalConstraints,
+        WarnOnInstructionFiles = WarnOnInstructionFiles,
+        InstructionFileHandling = InstructionFileHandling,
+        ChatGptPlan = ChatGptPlan,
+        Cleanup = new CleanupOptions
+        {
+            RemoveBlankLines = RemoveBlankLines,
+            CollapseBlankLines = CollapseBlankLines,
+            TrimTrailingWhitespace = TrimTrailingWhitespace,
+            StripComments = StripComments,
+            NormalizeLineEndings = NormalizeLineEndings,
+            ConvertTabsToSpaces = ConvertTabsToSpaces
+        },
+        Metadata = new HeaderMetadataOptions
+        {
+            IncludeSize = MetaSize,
+            IncludeLines = MetaLines,
+            IncludeLastModified = MetaLastModified,
+            IncludeTokens = MetaTokens,
+            IncludeSha256 = MetaSha256,
+            IncludeLineNumbers = IncludeLineNumbers,
+            UseRelativePaths = UseRelativePaths
+        },
+        DeduplicateByHash = DeduplicateByHash,
+        SkipMinifiedOrGenerated = SkipMinifiedOrGenerated,
+        GitFilterMode = GitFilterMode,
+        GitSinceRef = GitSinceRef,
+        GitLastNCommits = int.TryParse(GitLastNCommitsText, out int ln) && ln >= 1 ? ln : 5,
+        IncludeGitDiff = IncludeGitDiff,
+        GitDiffSeparateFile = GitDiffSeparateFile,
+        SkipIfUnchanged = SkipIfUnchanged,
+        TreeInSeparateFile = TreeInSeparateFile
+    };
+
+    public void ApplyPreset(Preset preset)
+    {
+        _isApplyingProfile = true;
+        try
+        {
+            if (preset.SourcePaths.Count > 0) RestorePaths(preset.SourcePaths);
+            if (preset.Extensions.Count > 0) ReplaceCollection(Extensions, preset.Extensions);
+            if (preset.ExcludedDirectories.Count > 0) ReplaceCollection(ExcludedDirectories, preset.ExcludedDirectories);
+            ReplaceCollection(ExcludedFiles, preset.ExcludedFiles);
+            ReplaceCollection(IncludeGlobs, preset.IncludeGlobs);
+            RespectGitIgnore = preset.RespectGitIgnore;
+            UnlimitedDepth = preset.MaxDepth is null;
+            if (preset.MaxDepth is >= 1) MaxDepthText = preset.MaxDepth.Value.ToString(CultureInfo.InvariantCulture);
+            MaxFileSizeMbText = (preset.MaxFileSizeMb > 0 ? preset.MaxFileSizeMb : Defaults.DefaultMaxFileSizeMb).ToString(CultureInfo.InvariantCulture);
+            SplitMode = preset.SplitMode;
+            OutputFileCountText = (preset.OutputFileCount >= 1 ? preset.OutputFileCount : 1).ToString(CultureInfo.InvariantCulture);
+            MaxLinesPerOutputText = preset.MaxLinesPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxTokensPerFileText = preset.MaxTokensPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxCharsPerOutputText = preset.MaxCharsPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxSizeMbPerOutputText = preset.MaxSizeMbPerOutputFile?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            MaxFilesPerChatText = preset.MaxFilesPerChat?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            SafetyMarginPercent = Math.Clamp(preset.SafetyMarginPercent, 0, 60);
+            KeepFoldersTogether = preset.KeepFoldersTogether;
+            IncludeFileOfMHeader = preset.IncludeFileOfMHeader;
+            if (!string.IsNullOrWhiteSpace(preset.OutputPrefix)) OutputPrefix = preset.OutputPrefix;
+            OutputFormat = preset.OutputFormat;
+            XmlSchema = preset.XmlSchema;
+            TreePlacement = preset.TreePlacement;
+            InstructionPlacement = preset.InstructionPlacement;
+            SecretMode = preset.SecretMode;
+            SortOrder = preset.SortOrder;
+            if (!string.IsNullOrWhiteSpace(preset.TaskInstructions)) TaskInstructions = preset.TaskInstructions;
+
+            _manualOverrides.Clear();
+            foreach (var ov in preset.ManualOverrides) _manualOverrides.Add(ov);
+            var pMatch = TargetProfiles.FirstOrDefault(p => p.Id.Equals(preset.TargetProfileId, StringComparison.OrdinalIgnoreCase));
+            if (pMatch is not null) _selectedTargetProfile = pMatch;
+            RefreshTaskTemplates();
+        }
+        finally
+        {
+            _isApplyingProfile = false;
+        }
+        NotifyProfileStateChanged();
+    }
+
+    public bool TryBuildOptions(
+        int maxParallelism,
+        TokenEstimatorKind estimatorKind,
+        IReadOnlyList<ScannedFileItem>? preselected,
+        bool includeFilesInTree,
+        out ExportFilesOptions? options,
+        out string? validationError)
+    {
+        if (MaxDepthError is not null) { options = null; validationError = $"Max Depth: {MaxDepthError}"; return false; }
+        if (MaxFileSizeError is not null) { options = null; validationError = $"Max File Size: {MaxFileSizeError}"; return false; }
+        if (OutputFileCountError is not null) { options = null; validationError = $"Output Files: {OutputFileCountError}"; return false; }
+        if (MaxLinesError is not null) { options = null; validationError = $"Max Lines: {MaxLinesError}"; return false; }
+        if (MaxTokensError is not null) { options = null; validationError = $"Max Tokens: {MaxTokensError}"; return false; }
+        if (MaxCharsError is not null) { options = null; validationError = $"Max Chars: {MaxCharsError}"; return false; }
+        if (MaxOutputSizeError is not null) { options = null; validationError = $"Max Output Size: {MaxOutputSizeError}"; return false; }
+        if (MaxFilesPerChatError is not null) { options = null; validationError = $"Max Files/Chat: {MaxFilesPerChatError}"; return false; }
+
+        int? maxTokOpt = TryParsePositiveInt(MaxTokensPerFileText, out int mt) ? mt : null;
+
+        options = new ExportFilesOptions
+        {
+            SourcePaths = [.. SourcePaths],
+            Extensions = [.. Extensions],
+            MaxDepth = UnlimitedDepth ? null : int.Parse(MaxDepthText, CultureInfo.InvariantCulture),
+            ExcludedDirectories = [.. ExcludedDirectories],
+            ExcludedFiles = [.. ExcludedFiles],
+            IncludeGlobs = [.. IncludeGlobs],
+            RespectGitIgnore = RespectGitIgnore,
+            MaxFileSizeMb = double.Parse(MaxFileSizeMbText, NumberStyles.Float, CultureInfo.InvariantCulture),
+            SplitMode = SplitMode,
+            OutputFileCount = int.TryParse(OutputFileCountText, out int c) && c >= 1 ? c : 1,
+            MaxLinesPerOutputFile = TryParsePositiveInt(MaxLinesPerOutputText, out int ml) ? ml : null,
+            MaxTokensPerOutputFile = maxTokOpt,
+            MaxCharsPerOutputFile = TryParsePositiveInt(MaxCharsPerOutputText, out int mc) ? mc : null,
+            MaxSizeMbPerOutputFile = TryParsePositiveDouble(MaxSizeMbPerOutputText, out double ms) ? ms : null,
+            MaxFilesPerChat = TryParsePositiveInt(MaxFilesPerChatText, out int mf) ? mf : null,
+        MaxTotalKbPerChat = TryParsePositiveDouble(MaxTotalKbPerChatText, out double mtkb) ? mtkb : null,
+        MaxTotalTokensPerChat = TryParsePositiveInt(MaxTotalTokensPerChatText, out int mttok) ? mttok : null,
+            MaxTokensPerFile = maxTokOpt ?? 128_000,
+            SafetyMarginPercent = SafetyMarginPercent,
+            KeepFoldersTogether = KeepFoldersTogether,
+            IncludeFileOfMHeader = IncludeFileOfMHeader,
+            OutputPrefix = string.IsNullOrWhiteSpace(OutputPrefix) ? Defaults.DefaultOutputPrefix : OutputPrefix.Trim(),
+            OutputDirectory = string.IsNullOrWhiteSpace(OutputDirectory) ? Defaults.GetDefaultExportFilesDirectory() : OutputDirectory.Trim(),
+            Format = OutputFormat,
+            XmlSchema = XmlSchema,
+            SortOrder = SortOrder,
+            SecretMode = SecretMode,
+            ProfileId = SelectedTargetProfile?.Id ?? "custom",
+            ReadingMode = ReadingMode,
+            DeliveryMode = DeliveryMode,
+            RawPackCreateZip = RawPackCreateZip,
+            LeanMarkdownHeaders = LeanMarkdownHeaders,
+            TreePlacement = TreePlacement,
+            TreeInOutput = TreeInOutput,
+            InstructionPlacement = InstructionPlacement,
+            IncludeEndMarker = IncludeEndMarker,
+            IncludeTruncationCheckText = IncludeTruncationCheckText,
+            TaskInstructions = TaskInstructions,
+            ClaudeAskToQuoteFirst = ClaudeAskToQuoteFirst,
+            GeminiFinalConstraints = GeminiFinalConstraints,
+            WarnOnInstructionFiles = WarnOnInstructionFiles,
+            InstructionFileHandling = InstructionFileHandling,
+            NoSystemPromptHint = SelectedTargetProfile?.NoSystemPromptHint ?? false,
+            ChatGptPlan = ChatGptPlan,
+            IncludeFilesInTree = includeFilesInTree,
+            Cleanup = new CleanupOptions
+            {
+                RemoveBlankLines = RemoveBlankLines,
+                CollapseBlankLines = CollapseBlankLines,
+                TrimTrailingWhitespace = TrimTrailingWhitespace,
+                StripComments = StripComments,
+                NormalizeLineEndings = NormalizeLineEndings,
+                ConvertTabsToSpaces = ConvertTabsToSpaces
+            },
+            Metadata = new HeaderMetadataOptions
+            {
+                IncludeSize = MetaSize,
+                IncludeLines = MetaLines,
+                IncludeLastModified = MetaLastModified,
+                IncludeTokens = MetaTokens,
+                IncludeSha256 = MetaSha256,
+                IncludeLineNumbers = IncludeLineNumbers,
+                UseRelativePaths = UseRelativePaths
+            },
+            DeduplicateByHash = DeduplicateByHash,
+            SkipMinifiedOrGenerated = SkipMinifiedOrGenerated,
+            GitFilterMode = GitFilterMode,
+            GitSinceRef = GitSinceRef,
+            GitLastNCommits = int.TryParse(GitLastNCommitsText, out int ln) && ln >= 1 ? ln : 5,
+            IncludeGitDiff = IncludeGitDiff,
+            GitDiffSeparateFile = GitDiffSeparateFile,
+            SkipIfUnchanged = SkipIfUnchanged,
+            MaxParallelism = maxParallelism,
+            TokenEstimatorKind = estimatorKind,
+            PreselectedFiles = preselected
+        };
+        validationError = null;
+        return true;
+    }
+
+    private static void ReplaceCollection(ObservableCollection<string> target, IEnumerable<string> items)
+    {
+        target.Clear();
+        foreach (var item in items)
+        {
+            if (!string.IsNullOrWhiteSpace(item) && !target.Any(x => string.Equals(x, item, StringComparison.OrdinalIgnoreCase)))
+                target.Add(item);
+        }
+    }
+}

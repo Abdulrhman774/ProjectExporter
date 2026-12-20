@@ -1,0 +1,29 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Windows;
+using ProjectExporter.Models;
+using ProjectExporter.Services;
+
+namespace ProjectExporter.Views;
+
+public partial class AboutWindow : Window
+{
+    public AboutWindow()
+    {
+        InitializeComponent();
+        var asm = Assembly.GetExecutingAssembly();
+        var infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var cleanVer = !string.IsNullOrWhiteSpace(infoVer) ? infoVer.Split('+')[0] : asm.GetName().Version?.ToString(3) ?? "1.0.0";
+        VersionText.Text = $"Version {cleanVer}  •  {Defaults.PublisherName}  •  .NET 8 WPF";
+        RepoLinkText.Text = Defaults.RepositoryUrl;
+        SourceInitialized += (_, _) => ThemeService.ApplyWindowTitleBarTheme(this);
+    }
+
+    private void RepoLink_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo(Defaults.RepositoryUrl) { UseShellExecute = true }); }
+        catch { /* ignore */ }
+    }
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+}

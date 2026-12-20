@@ -1,0 +1,221 @@
+# Project Exporter — User Guide (English)
+
+**Version**: `1.0.0` · **Publisher**: ByteCore · **Platform**: Windows 10/11 (`win-x64`)
+
+---
+
+## 1. What Project Exporter Is & Why It Exists
+
+When you paste or upload a software project to an AI chat app (Claude, ChatGPT, Gemini, DeepSeek, Manus, or others), three problems happen fast:
+1. **Wasted tokens**: build outputs (`bin/`, `obj/`, `node_modules/`), lock files, minified bundles, and binaries burn context space without helping the model.
+2. **Silent truncation**: some chat apps quietly cut off uploaded text past a product-specific cap without telling you clearly where they stopped.
+3. **Wrong format for the tool**: some models work best with clean XML/Markdown bundles, while sandboxed models with code tools (ChatGPT, Manus, Claude with file tools) read a **Raw Pack** folder/ZIP directly with zero wrapper overhead.
+
+**Project Exporter** is a standalone Windows desktop app (no PowerShell window, no console prompts) that lets you control **exactly** which files leave your machine, strip noise and secrets, format and split cleanly per target model, and verify whether the model actually read everything.
+
+---
+
+## 2. Installation, Updating, Uninstalling & Data Locations
+
+### Install Options
+- **Windows Installer (`ProjectExporter-Setup-1.0.0.exe`)**:
+  - Installs per-user by default (`%LOCALAPPDATA%\Programs\ByteCore\ProjectExporter`) with an option to install for all users.
+  - Creates Start Menu shortcuts (including shortcuts to both User Guides), optional Desktop shortcut, and optional Windows Explorer right-click menu integration.
+  - Supports **English** (default) and **Arabic** installer languages.
+- **Portable ZIP (`ProjectExporter-1.0.0-portable.zip`)**:
+  - Extract anywhere and double-click `ProjectExporter.exe`. No installation required; requires no separate .NET runtime (self-contained `win-x64`).
+- **Small EXE (`publish-small\ProjectExporter.exe`)**:
+  - Under 1 MB, but requires the **.NET 8 Desktop Runtime** installed on Windows.
+
+> **Windows SmartScreen Note**: Because the `1.0.0` release is currently unsigned, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** after verifying the file's SHA-256 hash against `SHA256SUMS.txt` from the GitHub Release.
+
+### Updating & Uninstalling
+- **Updating**: Run the newer installer directly — it upgrades in place without deleting your settings, profiles, or export history.
+- **Uninstalling**: Use Windows *Apps & Features* or the Start Menu uninstaller. It automatically removes any HKCU Explorer right-click menu entries and asks whether to delete `%APPDATA%\ProjectExporter` (**default: No**, keeping your settings and profiles safe).
+
+### Where Your Data Lives
+All configuration stays locally in `%APPDATA%\ProjectExporter\`:
+- `settings.json` — app settings, window layout, themes, presets, and history.
+- `profiles.json` — editable Target Model Profiles and calibration records.
+- `logs\` — rolling daily log files.
+- `cache\` — incremental export hash cache.
+
+*(Advanced: set environment variable `PROJECTEXPORTER_DATA_DIR` or pass `--data-dir "<path>"` to store data in a custom folder.)*
+
+---
+
+## 3. Quick Start in 5 Steps
+
+Example: exporting an ASP.NET Core + Angular repository (`D:\Work\ShopApp`) for DeepSeek.
+
+1. **Add your project**: Open the **Export Files** tab and drag-and-drop `D:\Work\ShopApp` into **Source Paths** (or click **Add Folder**).
+2. **Pick extensions**: In the **Extensions** dropdown, pick `★ ASP.NET + Angular (Full Stack)` (or type custom extensions). `.gitignore` and default exclusions (`node_modules`, `bin`, `obj`, `dist`, `.git`) are already ON.
+3. **Choose a Target Model Profile**: Click the top summary bar (or scroll to the bottom **Target Model Profile** card) and select **DeepSeek**. Notice that `Reading Mode = InlineContext`, `Tree in Output = DirectoriesOnlyWithCounts`, `END OF EXPORT marker`, and `Truncation check sentence` auto-configure with `auto` badges.
+4. **Preview first (`Ctrl+P`)**: Click **Scan & Preview** to inspect the exact file list, estimated tokens, and any secret/noise warnings. Uncheck anything you don't need.
+5. **Export (`Ctrl+R`)**: Click **Export Selected** (or **Run**). Click **Open output folder** or **Copy file(s) as attachment** to paste straight into your chat app.
+
+---
+
+## 4. Tab-by-Tab Walkthrough
+
+### Export Files
+- **Source Paths**: Add folders/files, paste/type a manual path (validated on disk), drag-and-drop from Explorer, or clear all with instant Undo (`Ctrl+Z`). Git repos show branch and dirty (`*`) badges.
+- **Filters & Exclusions**: Chip inputs with paste-splitting (`node_modules, dist, .git`), instant `✕` Clear + Undo, separate `↺ Defaults` for Excluded Directories, wildcard globs (`*.min.js`, `**/generated/**`), optional **Include only paths matching** globs, and **Respect `.gitignore`** (root, nested subdirectories, and `.git/info/exclude`).
+- **Output, Format, Split, Cleanup & Git**: Choose format, sorting (`ByPath`, `ByImportance`, `BySizeDescending`, `ByExtension`), cleanup/minify toggles, duplicate/minified skipping, Git filter modes (`All`, `Changed`, `Staged`, `SinceRef`, `LastNCommits`, optional `git diff`), and incremental `"Re-export only if changed"` or **Watch mode**.
+- **Scan & Preview (`Ctrl+P`)**: Sortable DataGrid with search box, suspicious-row tooltips, right-click *Exclude folder* / *Exclude extension*, and live selected totals.
+
+### Export Structure
+- By default produces a clean Unicode tree (`├── `, `└── `, `│   `, UTF-8 with BOM) with a live preview pane and **Copy** button.
+- Expanding **Advanced options** (collapsed and OFF by default) unlocks:
+  - **Metrics**: per-node size, line count, and estimated tokens (folders show totals; binaries show size only).
+  - **Git markers & filters**: `[M]`, `[A]`, `[D]`, `[R]`, `[?]`, optional `[!]` ignored, folder `[*]` marker, and Git change filters.
+  - **Pick Files (`Pick Files...`)**: interactive searchable tree with tri-state folder checkboxes and **Send Selection to Export Files**.
+  - **Code Outline mode**: lists top-level declarations (namespaces, classes, interfaces, enums, functions, methods) with signatures and line numbers (no bodies) for C#, TypeScript/JavaScript (including Angular `@Component` selectors), Python, Java, Go, Rust, and PHP. *(Approximate extractor, not a full compiler AST parser.)*
+  - **Collapse big folders** (e.g. `folder/ … 300 files (4.2 MB)`) & **Excluded folders summary**.
+  - **Insights report**: top 10 largest files, token-heavy folders, empty folders, SHA-256 duplicates, long files, and generated/minified files.
+  - **Profile-aware tree splitting**: splits long trees at folder boundaries with `File N of M` headers when a line limit is active.
+
+### Export All
+- Combines **Export Structure** and **Export Files** in one click using your shared paths, exclusions, `.gitignore`, and active profile.
+
+### History
+- Stores the last 50 exports (timestamp, tool, roots, preset/profile, file count, estimated tokens, output folder). Double-click to open the output folder or click **Re-run with same settings**.
+
+### Settings
+- **Appearance**: 9 themes (**Burgundy**, Dark, Light, Follow System, Midnight Blue, Forest Green, Amethyst Purple, Sunset Amber, Slate Gray), custom accent hex color, Text Size presets, 90%–150% UI Scale, UI font, and monospace Log/Preview font & size.
+- **Defaults & Performance**: default output directory, token estimator, max scan parallelism, confirm overwrite, auto-open output folder, minimized toast notification.
+- **Windows Explorer Integration**: one-click add/remove per-user right-click menu (`HKCU\Software\Classes`, no admin required).
+- **Reset**: reset individual settings or **Reset All Settings**, and open the log folder (`%APPDATA%\ProjectExporter\logs\`).
+
+---
+
+## 5. Target Model Profiles in Depth
+
+### Why Chat Apps Truncate (Reading Modes)
+A model's published API context window (e.g. 128k or 1M tokens) is **not** always what its consumer web/desktop chat app feeds from an uploaded file:
+- **`InlineContext`** *(DeepSeek chat, Gemini app, Generic)*: the chat app extracts text from your attachment and injects it into the prompt, silently truncating past a product-specific cap. Per-file limits are enforced **strictly**, importance ordering is ON, `END OF EXPORT` markers are ON, and the inline tree in file 1 is capped to **10% of the line limit** (with the full tree in `TREE.md`).
+- **`SandboxTool`** *(ChatGPT, Manus, Claude with file tools)*: the chat app stores your upload in a sandbox and reads it using code tools (search/parse/count). Per-file limits act as **soft informational warnings**, and **Raw Pack** ZIP is recommended.
+- **`IdeAgent`**: reads your workspace directly; use Raw Pack or a plain structure tree.
+
+### Editable Limits, Badges & Custom Models
+- Every profile exposes the same optional limits (empty = no limit): **Max Lines / File** (counts ALL lines including headers, tree, tags, fences), **Max Tokens / File**, **Max Chars / File**, **Max Size MB / File**, plus optional info-only chat hints (**Max Files/Chat**, **Max Total KB/Chat**, **Max Total Tok/Chat**).
+- Outputs always remain **flat** in one folder; chat caps never auto-create batch folders. Use the collapsed opt-in **Batch Helper** (*Group by Chat Cap*, *Group by total size*, manual group folders) only when you want it.
+- Changing any profile-controlled field flips its badge from `auto` to `manual` with a `↺` reset arrow. Click **Save to Profile** to persist your edits (including Description & Tooltip Notes) into `profiles.json` and mark limits as verified.
+- Click **+ Add Model**, **Rename**, **Duplicate**, **Delete**, **Import**, **Export**, **profiles.json**, **Reload profiles** (also auto-detected by a file watcher), or **Restore built-in** (preserves your custom models).
+
+### Rough Built-In Defaults & Calibration
+Built-in limits are **rough starting defaults** (marked `unverified (rough 2026-12-20)`) based on real chat-app observations — vendor limits change frequently, so always calibrate for your own account:
+- Click **Calibrate...** on any profile:
+  1. **Calibrate from Last Export**: paste the model's reply to the truncation check (`END OF EXPORT` marker, last visible file path, or bare line number).
+  2. **App Banner %**: if the chat app displayed a banner like *"can only read 6%"*, tick which output files you attached, enter `6`, and calculate the exact chat capacity.
+  3. **Reading Test File**: generate a 300 / 900 / 2000 / 5000-line file with `MARKER-0100`, `MARKER-0200`, … every 100 lines, copy the prompt, upload, and paste the reply (also detects skipped middle sections as `[GAPS]`).
+- Click **Apply Safe Limit (measured × 0.8)** to store the `measured (yyyy-MM-dd)` badge, record it in **Calibration History**, and apply safe 80% limits.
+
+---
+
+## 6. Output Formats & When to Use Each
+
+- **Raw Pack (`Delivery Mode = RawPack`)**: Copies selected files preserving original relative paths + `MANIFEST.md` + optional `TASK.md` + optional `.zip`. **Best for ChatGPT, Manus, and any `SandboxTool` / `IdeAgent` workflow** (zero wrapper overhead).
+- **XML (`ClaudeDocuments` or `SimpleFileTags`)**: Clean structural boundaries (`<document index="N">` or `<file path="...">`) with CDATA escaping. **Best for Claude** and pure-XML **Gemini** prompts.
+- **Markdown** *(including Lean Markdown `### path`)*: Compact fenced code blocks (automatically uses longer backtick fences if file content contains ```` ``` ````). **Best for DeepSeek** and pure-Markdown **Gemini**.
+- **Markdown + XML Hybrid**: Markdown section headings with `<file>` tags + fenced code blocks. Available for ChatGPT single-file exports.
+- **Plain Text**: Classic `==== PATH: ... ====` format compatible with any editor.
+- **JSON**: Structured JSON array (`path`, `size`, `lines`, `tokens`, `content`) for programmatic pipelines.
+
+---
+
+## 7. Workflows That Save Tokens
+
+1. **Tree first, code second**: Run **Export Structure** (or **Outline mode**) first, ask the AI which files it needs, then use **Pick Files** to export only those files.
+2. **Git changed-only**: Set Git filter to **Changed**, **Staged**, or **Last N Commits** when reviewing a PR or debugging a regression.
+3. **Exclude noise**: Keep `.gitignore` ON, enable **Skip minified/generated** and **Deduplicate by SHA-256**, and exclude test snapshots/assets.
+4. **Relative paths & cleanup**: Enable **Relative paths** (saves tokens and hides local usernames) and optional **Collapse blank lines** / **Strip comments**.
+5. **Heed the Big Export warning**: If your export exceeds 5 chats or 100 files, narrow the scope before uploading.
+
+---
+
+## 8. Secrets Protection & Privacy
+
+- **100% Local & Offline**: Verified directly in the source code — Project Exporter contains **zero HTTP/network clients** and makes **no network or telemetry calls**. Nothing leaves your machine unless you manually upload an exported file.
+- **Secrets Protection**: Detects sensitive filenames (`.env*`, `*.pem`, `*.key`, `*.pfx`, `id_rsa*`, etc.) and content patterns (AWS keys, GitHub/Slack/Google tokens, private key headers, JWTs, generic `password/secret/api_key/token` assignments). Default mode skips secret-by-name files and replaces content matches with `[REDACTED]` **in the exported copies only — original files are never modified**.
+- **Important limit**: Regex-based secret detection is **best-effort** and cannot catch every custom or obfuscated secret. Always review exports before sharing.
+
+---
+
+## 9. Command-Line & Explorer Integration
+
+Launching `ProjectExporter.exe` while already running forwards paths to the active window (single-instance via named mutex + named pipe).
+
+```powershell
+ProjectExporter.exe "D:\MyApp" --profile deepseek --task "Find null reference bugs" --output "D:\Out" --run --silent
+```
+
+Flags:
+- `<folder or file>` — one or more source paths
+- `--tab files|structure|all` — select active tab
+- `--profile claude|chatgpt|gemini|deepseek|manus|generic|custom` — apply profile
+- `--preset "<name>"` — load saved preset
+- `--task "<text>"` / `--task-file "<path>"` — set Task / Instructions
+- `--format PlainText|Markdown|MarkdownXmlHybrid|Xml|Json` — override format
+- `--max-lines <N>` / `--max-tokens <N>` / `--max-chars <N>` — override limits
+- `--output "<path>"` — override output folder or structure file
+- `--data-dir "<path>"` — use a custom data directory instead of `%APPDATA%\ProjectExporter`
+- `--run` + `--silent` — headless CLI export (no window, writes log, exits `0` or `1`)
+- `--install-context-menu` / `--uninstall-context-menu` — register/unregister per-user Explorer right-click menu
+
+---
+
+## 10. Themes, Typography & Keyboard Shortcuts
+
+- **9 Themes**: Burgundy, Dark, Light, Follow System, Midnight Blue, Forest Green, Amethyst Purple, Sunset Amber, Slate Gray — plus Custom Accent Color, Text Size (`Small`–`ExtraLarge`), and 90%–150% UI Scale.
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+R` | Run active exporter |
+| `Ctrl+P` | Scan & Preview (Dry Run) |
+| `Ctrl+O` | Add source folder |
+| `Ctrl+Z` | Undo last Clear / Reset action |
+| `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` | Zoom UI scale in / out / reset to 100% |
+| `Esc` | Cancel active run |
+
+---
+
+## 11. Troubleshooting, FAQ & Known Limitations
+
+- **"The model only read part of my files"**: Enable `END OF EXPORT` markers and `Truncation check sentence`, then use **Calibrate...** (or **App Banner %**) to measure the true limit and apply `measured × 0.8`.
+- **"Why is the standalone EXE ~68 MB?"**: It bundles the entire .NET 8 Windows Desktop Runtime so it runs with zero prerequisites. If you already have .NET 8 Desktop Runtime installed, use the `< 1 MB` small build (`build-small.bat`).
+- **"Windows SmartScreen warned me"**: The release is currently unsigned. Verify `SHA256SUMS.txt` and click *More info → Run anyway*.
+- **"My settings or profiles.json broke"**: Corrupt `profiles.json` files are automatically backed up to `profiles.json.bak` and safely replaced with built-in defaults.
+- **"Git features say Git not found"**: Install Git for Windows (`winget install Git.Git`) and ensure `git.exe` is in `PATH`. All non-Git features work normally without Git.
+- **Known Limitations**:
+  - Token counts are fast offline heuristic estimates (`~chars/4`, code-adjusted), not exact vendor tokenizer counts.
+  - **Code Outline** is a lightweight, dependency-free approximate extractor, not a full compiler AST parser.
+  - Built-in model limits are rough starting points until calibrated in your own chat app.
+
+---
+
+## 12. Glossary
+
+- **Token**: A chunk of text (roughly 3–4 characters in English/code) that an AI model processes.
+- **Context Window**: The maximum number of tokens a model can consider at once.
+- **Truncation**: When a chat app silently cuts off uploaded text beyond its internal limit.
+- **Reading Mode**: How a chat app ingests files (`InlineContext` pastes text into the prompt; `SandboxTool` stores files in a sandbox read by code; `IdeAgent` reads your disk directly).
+- **Target Model Profile**: A saved bundle of formatting, tree, task-placement, and limit preferences tailored to a specific AI app.
+- **Raw Pack**: A folder (and optional `.zip`) preserving original relative paths with `MANIFEST.md` and `TASK.md` instead of wrapping files in XML/Markdown.
+
+---
+
+## For Developers
+
+- **Tech Stack**: C# / .NET 8 WPF (`net8.0-windows`), MVVM-light, **zero external NuGet packages**.
+- **Project Structure**:
+  - `Models/` — pure-C# options, settings, scan, and profile records.
+  - `Services/` — pure-C# exporters (`FileExporterService`, `StructureExporterService`, `ExportAllService`), `TargetProfileService`, `CalibrationService`, `ProfileAnalyzerService`, `GitIgnoreMatcher`, `GlobMatcher`, `SecretDetector`, `CodeOutlineExtractor`, `SettingsService`, `CliRunner`.
+  - `ViewModels/` & `Views/` — WPF UI layer, themes (`Themes/`), custom chip controls (`Controls/`).
+  - `installer/` — Inno Setup 6 script (`ProjectExporter.iss`) and Burgundy wizard images.
+- **Version Single Source of Truth**: Bump `<Version>` in `ProjectExporter.csproj` — MSBuild, the EXE file properties, the About window, `build-installer.bat`, and `publish-to-github.ps1` all read it automatically.
+- **Build Commands**:
+  - `dotnet build ProjectExporter.csproj -c Release` (must pass with 0 warnings)
+  - `build.bat` (self-contained single-file EXE in `publish\`)
+  - `build-small.bat` (framework-dependent `< 1 MB` EXE in `publish-small\`)
+  - `build-installer.bat` (builds EXE, portable ZIP, Inno Setup installer, and `dist\SHA256SUMS.txt`)
