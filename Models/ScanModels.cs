@@ -113,6 +113,8 @@ public sealed class ScanResult
     public int SkippedLarge { get; init; }
     public int SkippedLinks { get; init; }
     public int SkippedGitIgnore { get; init; }
+    public int ExcludedByPacksCount { get; init; }
+    public Dictionary<string, int> ExcludedByPackCounts { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public int SkippedMinified { get; init; }
     public int SkippedDuplicates { get; init; }
     public int SkippedSecrets { get; init; }

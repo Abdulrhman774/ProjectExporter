@@ -16,6 +16,7 @@
     <Compile Include="..\..\Models\TargetProfileModels.cs" Link="Models\TargetProfileModels.cs" />
     <Compile Include="..\..\Models\ScanModels.cs" Link="Models\ScanModels.cs" />
     <Compile Include="..\..\Models\SelectionModels.cs" Link="Models\SelectionModels.cs" />
+    <Compile Include="..\..\Models\ExclusionPackModels.cs" Link="Models\ExclusionPackModels.cs" />
     <Compile Include="..\..\Models\ExportFilesModels.cs" Link="Models\ExportFilesModels.cs" />
     <Compile Include="..\..\Models\ExportStructureModels.cs" Link="Models\ExportStructureModels.cs" />
     <Compile Include="..\..\Models\AppSettings.cs" Link="Models\AppSettings.cs" />
@@ -26,6 +27,7 @@
     <Compile Include="..\..\Services\ProfileAnalyzerService.cs" Link="Services\ProfileAnalyzerService.cs" />
     <Compile Include="..\..\Services\ExportConflictChecker.cs" Link="Services\ExportConflictChecker.cs" />
     <Compile Include="..\..\Services\SelectionResolver.cs" Link="Services\SelectionResolver.cs" />
+    <Compile Include="..\..\Services\ExclusionPackService.cs" Link="Services\ExclusionPackService.cs" />
     <Compile Include="..\..\Services\CalibrationService.cs" Link="Services\CalibrationService.cs" />
     <Compile Include="..\..\Services\ChipListHelper.cs" Link="Services\ChipListHelper.cs" />
     <Compile Include="..\..\Services\GlobMatcher.cs" Link="Services\GlobMatcher.cs" />
@@ -42,5 +44,6 @@
     <Compile Include="..\..\Services\StructureExporterService.cs" Link="Services\StructureExporterService.cs" />
     <Compile Include="..\..\Services\ExportAllService.cs" Link="Services\ExportAllService.cs" />
     <Compile Include="..\..\Services\CliRunner.cs" Link="Services\CliRunner.cs" />
+    <EmbeddedResource Include="..\..\Resources\packs.json" Link="Resources\packs.json" />
   </ItemGroup>
 </Project>

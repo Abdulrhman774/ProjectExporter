@@ -119,6 +119,15 @@ public sealed class FileExporterService
         var detectedFrameworks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         int skippedBinary = 0, skippedLarge = 0, skippedLinks = 0, skippedGitIgnore = 0, accessDenied = 0;
+        var packMatcher = new ExclusionPackMatcher(options.ActiveExclusionPackIds, options.ExclusionPackCatalog);
+        var excludedByPackCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int excludedByPacksCount = 0;
+
+        void CountPackExclusion(string packName, int count = 1)
+        {
+            excludedByPacksCount += count;
+            excludedByPackCounts[packName] = excludedByPackCounts.TryGetValue(packName, out int c) ? c + count : count;
+        }
 
         foreach (var root in resolvedPaths)
         {
@@ -154,6 +163,11 @@ public sealed class FileExporterService
 
                             if (!extensions.Contains(file.Extension)) continue;
                             if (excludedFileMatcher.IsMatch(relPath, file.Name)) continue;
+                            if (packMatcher.HasActivePacks)
+                            {
+                                var pm = packMatcher.MatchFile(root, cleanFull);
+                                if (pm is not null) { CountPackExclusion(pm.Value.PackName, 1); continue; }
+                            }
                             if (includeGlobMatcher.HasPatterns && !includeGlobMatcher.IsMatch(relPath, file.Name)) continue;
                             if (!string.IsNullOrEmpty(outDirPrefix) && cleanFull.StartsWith(outDirPrefix, StringComparison.OrdinalIgnoreCase)) continue;
                             if (gitAllowedFiles is not null && !gitAllowedFiles.Contains(cleanFull)) continue;
@@ -180,6 +194,16 @@ public sealed class FileExporterService
                                 var relSub = Path.GetRelativePath(root, cleanSub).Replace('\\', '/');
 
                                 if (excludedDirMatcher.IsMatch(relSub, subDir.Name)) continue;
+                                if (packMatcher.HasActivePacks)
+                                {
+                                    var pm = packMatcher.MatchDirectory(root, cleanSub);
+                                    if (pm is not null)
+                                    {
+                                        int estFiles = CountFilesInPrunedDirCapped(cleanSub, extensions, 500);
+                                        CountPackExclusion(pm.Value.PackName, estFiles);
+                                        continue;
+                                    }
+                                }
                                 if ((subDir.Attributes & FileAttributes.ReparsePoint) != 0) { skippedLinks++; continue; }
                                 var subTrimmed = cleanSub.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                                 if (!string.IsNullOrEmpty(outDirFull) && string.Equals(subTrimmed, outDirFull, StringComparison.OrdinalIgnoreCase)) continue;
@@ -229,6 +253,8 @@ public sealed class FileExporterService
                 SkippedLarge = skippedLarge,
                 SkippedLinks = skippedLinks,
                 SkippedGitIgnore = skippedGitIgnore,
+                ExcludedByPacksCount = excludedByPacksCount,
+                ExcludedByPackCounts = excludedByPackCounts,
                 AccessDenied = accessDenied
             };
         }
@@ -352,6 +378,8 @@ public sealed class FileExporterService
             SkippedLarge = skippedLarge,
             SkippedLinks = skippedLinks,
             SkippedGitIgnore = skippedGitIgnore,
+            ExcludedByPacksCount = excludedByPacksCount,
+            ExcludedByPackCounts = excludedByPackCounts,
             SkippedMinified = skippedMinified,
             SkippedDuplicates = skippedDuplicates,
             SkippedSecrets = skippedSecrets,
@@ -385,6 +413,23 @@ public sealed class FileExporterService
         List<ScannedFileItem> filesToExport;
         SelectionResolutionResult? selectionResult = null;
         var selEstimator = TokenEstimatorFactory.Create(options.TokenEstimatorKind);
+        var exportPackMatcher = new ExclusionPackMatcher(options.ActiveExclusionPackIds, options.ExclusionPackCatalog);
+        int packOverriddenByManualInclude = 0;
+
+        ScannedFileItem? LoadManualWithPackCheck(string rk, string rel)
+        {
+            var item = TryLoadManualScannedItem(rk, rel, options, selEstimator);
+            if (item is not null && exportPackMatcher.HasActivePacks)
+            {
+                var pm = exportPackMatcher.MatchFile(rk, item.FullPath);
+                if (pm is not null)
+                {
+                    packOverriddenByManualInclude++;
+                    Log(LogLevel.Info, $"Manual include kept '{rel}' despite active exclusion pack ({pm.Value.PackName}).");
+                }
+            }
+            return item;
+        }
 
         if (options.PreselectedFiles is not null)
         {
@@ -394,7 +439,7 @@ public sealed class FileExporterService
                     options.PreselectedFiles,
                     options.SelectionsByRoot,
                     resolvedPaths,
-                    (rk, rel) => TryLoadManualScannedItem(rk, rel, options, selEstimator));
+                    LoadManualWithPackCheck);
                 filesToExport = SortFiles(selectionResult.SelectedFiles, options.SortOrder);
             }
             else
@@ -426,6 +471,8 @@ public sealed class FileExporterService
                     SkippedLarge = scan.SkippedLarge,
                     SkippedLinks = scan.SkippedLinks,
                     SkippedGitIgnore = scan.SkippedGitIgnore,
+                    ExcludedByPacksCount = scan.ExcludedByPacksCount,
+                    ExcludedByPackCounts = scan.ExcludedByPackCounts,
                     SkippedSecrets = scan.SkippedSecrets,
                     SkippedMinified = scan.SkippedMinified,
                     SkippedDuplicates = scan.SkippedDuplicates,
@@ -442,13 +489,19 @@ public sealed class FileExporterService
                     scan.Files,
                     options.SelectionsByRoot,
                     resolvedPaths,
-                    (rk, rel) => TryLoadManualScannedItem(rk, rel, options, selEstimator));
+                    LoadManualWithPackCheck);
                 filesToExport = SortFiles(selectionResult.SelectedFiles, options.SortOrder);
             }
             else
             {
                 filesToExport = scan.Files;
             }
+        }
+
+        if (scan.ExcludedByPacksCount > 0)
+        {
+            var breakdown = string.Join(", ", scan.ExcludedByPackCounts.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key}: {kv.Value}"));
+            Log(LogLevel.Info, $"Excluded by packs: {scan.ExcludedByPacksCount:N0} file(s) ({breakdown}).");
         }
 
         if (selectionResult is { HasActiveSelection: true })
@@ -543,7 +596,7 @@ public sealed class FileExporterService
         {
             return await ExportRawPackCoreAsync(
                 options, scan, filesToExport, resolvedPaths, outDir, prefix, profileTag,
-                skippedInstructionFiles, selectionResult, progress, Log, cancellationToken);
+                skippedInstructionFiles, selectionResult, packOverriddenByManualInclude, progress, Log, cancellationToken);
         }
 
         // ==================== TREE BUDGET (single TreeInOutput setting) ====================
@@ -1054,6 +1107,9 @@ public sealed class FileExporterService
             SkippedLarge = scan.SkippedLarge,
             SkippedLinks = scan.SkippedLinks,
             SkippedGitIgnore = scan.SkippedGitIgnore,
+            ExcludedByPacksCount = scan.ExcludedByPacksCount,
+            ExcludedByPackCounts = scan.ExcludedByPackCounts,
+            PackOverriddenByManualInclude = packOverriddenByManualInclude,
             SkippedSecrets = scan.SkippedSecrets,
             SkippedMinified = scan.SkippedMinified,
             SkippedDuplicates = scan.SkippedDuplicates,
@@ -1116,6 +1172,90 @@ public sealed class FileExporterService
         }
     }
 
+    private static int CountFilesInPrunedDirCapped(string dirPath, HashSet<string> extensions, int cap)
+    {
+        int count = 0;
+        try
+        {
+            var stack = new Stack<string>();
+            stack.Push(dirPath);
+            while (stack.Count > 0 && count < cap)
+            {
+                var d = stack.Pop();
+                var di = new DirectoryInfo(EncodingDetector.ToLongPath(d));
+                foreach (var f in di.EnumerateFiles())
+                {
+                    if (extensions.Count == 0 || extensions.Contains(f.Extension))
+                    {
+                        count++;
+                        if (count >= cap) break;
+                    }
+                }
+                if (count >= cap) break;
+                foreach (var sub in di.EnumerateDirectories())
+                {
+                    if ((sub.Attributes & FileAttributes.ReparsePoint) == 0)
+                        stack.Push(StripLongPathPrefix(sub.FullName));
+                }
+            }
+        }
+        catch { }
+        return count;
+    }
+
+    public Task<PackPreviewImpact> PreviewPackImpactAsync(
+        ExclusionPackDefinition pack,
+        ExportFilesOptions baseOptions,
+        CancellationToken ct = default)
+        => Task.Run(() =>
+        {
+            var (resolvedPaths, extensions, _, _, _) = PrepareCommon(baseOptions, (_, _) => { }, createOutDir: false);
+            var excludedDirMatcher = new GlobMatcher(baseOptions.ExcludedDirectories);
+            var excludedFileMatcher = new GlobMatcher(baseOptions.ExcludedFiles);
+            var singlePackMatcher = new ExclusionPackMatcher([pack.Id], [pack]);
+            int matchedCount = 0;
+            long matchedBytes = 0;
+
+            foreach (var root in resolvedPaths.Where(Directory.Exists))
+            {
+                ct.ThrowIfCancellationRequested();
+                var stack = new Stack<string>();
+                stack.Push(root);
+                while (stack.Count > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var cur = stack.Pop();
+                    try
+                    {
+                        var di = new DirectoryInfo(EncodingDetector.ToLongPath(cur));
+                        foreach (var f in di.EnumerateFiles())
+                        {
+                            if (extensions.Count > 0 && !extensions.Contains(f.Extension)) continue;
+                            var full = StripLongPathPrefix(f.FullName);
+                            var rel = Path.GetRelativePath(root, full).Replace('\\', '/');
+                            if (excludedFileMatcher.IsMatch(rel, f.Name)) continue;
+                            if (singlePackMatcher.MatchFile(root, full) is not null)
+                            {
+                                matchedCount++;
+                                matchedBytes += f.Length;
+                            }
+                        }
+                        foreach (var sub in di.EnumerateDirectories())
+                        {
+                            if ((sub.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                            var subFull = StripLongPathPrefix(sub.FullName);
+                            var relSub = Path.GetRelativePath(root, subFull).Replace('\\', '/');
+                            if (excludedDirMatcher.IsMatch(relSub, sub.Name)) continue;
+                            stack.Push(subFull);
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            return new PackPreviewImpact(pack.Id, pack.Name, matchedCount, matchedBytes);
+        }, ct);
+
     private async Task<ExportFilesResult> ExportRawPackCoreAsync(
         ExportFilesOptions options,
         ScanResult scan,
@@ -1126,6 +1266,7 @@ public sealed class FileExporterService
         string? profileTag,
         int skippedInstructionFiles,
         SelectionResolutionResult? selectionResult,
+        int packOverriddenByManualInclude,
         IProgress<ExportProgress>? progress,
         Action<LogLevel, string> log,
         CancellationToken ct)
@@ -1268,6 +1409,9 @@ public sealed class FileExporterService
             SkippedLarge = scan.SkippedLarge,
             SkippedLinks = scan.SkippedLinks,
             SkippedGitIgnore = scan.SkippedGitIgnore,
+            ExcludedByPacksCount = scan.ExcludedByPacksCount,
+            ExcludedByPackCounts = scan.ExcludedByPackCounts,
+            PackOverriddenByManualInclude = packOverriddenByManualInclude,
             SkippedSecrets = scan.SkippedSecrets,
             SkippedMinified = scan.SkippedMinified,
             SkippedDuplicates = scan.SkippedDuplicates,

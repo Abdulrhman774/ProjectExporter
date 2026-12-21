@@ -53,6 +53,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly ExportAllService _exportAllService = new();
     private readonly SettingsService _settingsService = new();
     private readonly TargetProfileService _profileService = new();
+    private readonly ExclusionPackService _packService = new();
+    private List<PackDetectionSuggestion> _currentPackSuggestions = [];
     private readonly ClearUndoManager _undoManager = new();
 
     private CancellationTokenSource? _cts;
@@ -288,6 +290,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isPreviewOutOfDate;
     public bool IsPreviewOutOfDate { get => _isPreviewOutOfDate; set => SetProperty(ref _isPreviewOutOfDate, value); }
 
+    private string _packSuggestionsBannerText = string.Empty;
+    public string PackSuggestionsBannerText
+    {
+        get => _packSuggestionsBannerText;
+        set { if (SetProperty(ref _packSuggestionsBannerText, value)) OnPropertyChanged(nameof(HasPackSuggestions)); }
+    }
+    public bool HasPackSuggestions => !string.IsNullOrWhiteSpace(PackSuggestionsBannerText);
+
     private bool _suppressSelectionSync;
 
     private string _previewSelectedSummary = string.Empty;
@@ -402,6 +412,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ClearSelectionCommand { get; }
     public RelayCommand UseExactSelectionFromPreviewCommand { get; }
     public RelayCommand ExportSelectionJsonCommand { get; }
+    public RelayCommand ApplySuggestedPacksCommand { get; }
+    public RelayCommand DismissPackSuggestionsCommand { get; }
+    public RelayCommand PreviewPackCommand { get; }
+    public RelayCommand OpenPacksJsonCommand { get; }
+    public RelayCommand ReloadPacksCommand { get; }
+    public RelayCommand RestoreBuiltInPacksCommand { get; }
+    public RelayCommand ClearExclusionPacksCommand { get; }
 
     public RelayCommand LoadPresetCommand { get; }
     public RelayCommand DeletePresetCommand { get; }
@@ -538,6 +555,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ClearSelectionCommand = new RelayCommand(ClearSelectionWithUndo, () => FilesVm.HasActiveSelection);
         UseExactSelectionFromPreviewCommand = new RelayCommand(UseExactSelectionFromPreview, () => HasPreviewFiles);
         ExportSelectionJsonCommand = new RelayCommand(ExportSelectionToJson, () => HasPreviewFiles || FilesVm.HasActiveSelection);
+        ApplySuggestedPacksCommand = new RelayCommand(ApplySuggestedPacks, () => HasPackSuggestions);
+        DismissPackSuggestionsCommand = new RelayCommand(DismissPackSuggestions, () => HasPackSuggestions);
+        PreviewPackCommand = new RelayCommand(async param => { if (param is ExclusionPackItemVm p) await PreviewSinglePackAsync(p); }, _ => !IsRunning);
+        OpenPacksJsonCommand = new RelayCommand(OpenPacksJson);
+        ReloadPacksCommand = new RelayCommand(ReloadPacksFromDisk);
+        RestoreBuiltInPacksCommand = new RelayCommand(RestoreBuiltInPacks);
+        ClearExclusionPacksCommand = new RelayCommand(ClearExclusionPacksWithUndo, () => FilesVm.HasActivePackChips);
 
         LoadPresetCommand = new RelayCommand(LoadSelectedPreset, () => SelectedPreset is not null && !IsRunning);
         DeletePresetCommand = new RelayCommand(DeleteSelectedPreset, () => SelectedPreset is not null && !IsRunning);
@@ -558,6 +582,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var profiles = _profileService.LoadProfiles((lvl, msg) => AddLog(lvl, msg));
         FilesVm.LoadProfilesList(profiles, "none");
         StartProfilesFileWatcher();
+
+        var packs = _packService.LoadAllPacks();
+        FilesVm.LoadExclusionPacks(packs);
+        if (!string.IsNullOrWhiteSpace(_packService.LastLoadWarning))
+        {
+            AddLog(LogLevel.Warning, _packService.LastLoadWarning);
+            ShowBanner(_packService.LastLoadWarning, isError: false);
+        }
 
         var settings = _settingsService.Load();
 
@@ -590,8 +622,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         FilesVm.ExcludedDirectories.CollectionChanged += (_, _) => MarkPreviewOutOfDateIfScanned();
         FilesVm.ExcludedFiles.CollectionChanged += (_, _) => MarkPreviewOutOfDateIfScanned();
         FilesVm.IncludeGlobs.CollectionChanged += (_, _) => MarkPreviewOutOfDateIfScanned();
-        FilesVm.SourcePaths.CollectionChanged += (_, _) => { FilesVm.NotifySelectionChanged(); MarkPreviewOutOfDateIfScanned(); };
+        FilesVm.SourcePaths.CollectionChanged += (_, _) => { FilesVm.NotifySelectionChanged(); MarkPreviewOutOfDateIfScanned(); RefreshPackSuggestions(); };
+        FilesVm.ExclusionPacksChanged += () => { MarkPreviewOutOfDateIfScanned(); RefreshProfileAnalysis(); RefreshPackSuggestions(); RelayCommand.RaiseCanExecuteChanged(); };
         RefreshProfileAnalysis();
+        RefreshPackSuggestions();
 
         Presets.Clear();
         foreach (var p in settings.Presets) Presets.Add(p);
@@ -1174,6 +1208,144 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (HasPreviewFiles) IsPreviewOutOfDate = true;
     }
 
+    // ==================== EXCLUSION PACKS (PHASE 3) ====================
+
+    private void RefreshPackSuggestions()
+    {
+        var allSuggestions = ExclusionPackService.DetectSuggestedPacks(FilesVm.SourcePaths, FilesVm.LoadedPackCatalog);
+        var activeIds = new HashSet<string>(FilesVm.GetActivePackIds(), StringComparer.OrdinalIgnoreCase);
+
+        var filtered = new List<PackDetectionSuggestion>();
+        foreach (var s in allSuggestions)
+        {
+            if (activeIds.Contains(s.PackId)) continue;
+            if (FilesVm.DismissedPackSuggestionsByRoot.TryGetValue(s.RootPath, out var dismissed) &&
+                dismissed.Any(d => d.Equals(s.PackId, StringComparison.OrdinalIgnoreCase)))
+                continue;
+            filtered.Add(s);
+        }
+
+        _currentPackSuggestions = filtered;
+        if (filtered.Count == 0)
+        {
+            PackSuggestionsBannerText = string.Empty;
+        }
+        else
+        {
+            var names = string.Join(", ", filtered.Select(s => s.PackName).Distinct(StringComparer.OrdinalIgnoreCase));
+            PackSuggestionsBannerText = $"Detected: {names}. Apply suggested exclusion packs?";
+        }
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ApplySuggestedPacks()
+    {
+        if (_currentPackSuggestions.Count == 0) return;
+        var prev = FilesVm.GetActivePackIds();
+        var next = new HashSet<string>(prev, StringComparer.OrdinalIgnoreCase);
+        var appliedNames = new List<string>();
+
+        foreach (var s in _currentPackSuggestions)
+        {
+            if (s.IsSuggestOnly) continue; // Generic pack is never auto-applied
+            if (next.Add(s.PackId)) appliedNames.Add(s.PackName);
+        }
+
+        FilesVm.SetActivePackIds(next);
+        _undoManager.Push("Applied suggested exclusion packs", () => FilesVm.SetActivePackIds(prev));
+        ShowUndoBar($"Enabled {appliedNames.Count} suggested pack(s): {string.Join(", ", appliedNames)}.");
+        AddLog(LogLevel.Info, $"Applied suggested exclusion packs: {string.Join(", ", appliedNames)}.");
+        RefreshPackSuggestions();
+        RefreshProfileAnalysis();
+    }
+
+    private void DismissPackSuggestions()
+    {
+        foreach (var s in _currentPackSuggestions)
+        {
+            if (!FilesVm.DismissedPackSuggestionsByRoot.TryGetValue(s.RootPath, out var list))
+            {
+                list = [];
+                FilesVm.DismissedPackSuggestionsByRoot[s.RootPath] = list;
+            }
+            if (!list.Any(x => x.Equals(s.PackId, StringComparison.OrdinalIgnoreCase)))
+                list.Add(s.PackId);
+        }
+        _currentPackSuggestions = [];
+        PackSuggestionsBannerText = string.Empty;
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private async Task PreviewSinglePackAsync(ExclusionPackItemVm packVm)
+    {
+        if (FilesVm.SourcePaths.Count == 0)
+        {
+            packVm.PreviewText = "Add a source folder first.";
+            return;
+        }
+        if (!FilesVm.TryBuildOptions(MaxParallelism, TokenEstimator, null, StructureVm.IncludeFiles, out var opt, out _) || opt is null)
+            return;
+
+        packVm.PreviewText = "Scanning...";
+        try
+        {
+            var impact = await _fileExporter.PreviewPackImpactAsync(packVm.Definition, opt);
+            packVm.PreviewText = impact.SummaryText;
+            AddLog(LogLevel.Info, $"[Pack Preview] {impact.SummaryText}");
+        }
+        catch (Exception ex)
+        {
+            packVm.PreviewText = $"Preview error: {ex.Message}";
+        }
+    }
+
+    private void ClearExclusionPacksWithUndo()
+    {
+        var prev = FilesVm.ClearActivePacksAndGetSnapshot();
+        if (prev.Count == 0) return;
+        _undoManager.Push("Cleared active exclusion packs", () => FilesVm.SetActivePackIds(prev));
+        ShowUndoBar($"Cleared {prev.Count} active exclusion pack(s).");
+        RefreshProfileAnalysis();
+        RefreshPackSuggestions();
+    }
+
+    private void OpenPacksJson()
+    {
+        try
+        {
+            _packService.EnsureUserPacksFileExists();
+            Process.Start(new ProcessStartInfo(_packService.UserPacksPath) { UseShellExecute = true });
+        }
+        catch (Exception ex) { AddLog(LogLevel.Error, $"Could not open packs.json: {ex.Message}"); }
+    }
+
+    private void ReloadPacksFromDisk()
+    {
+        var active = FilesVm.GetActivePackIds();
+        var packs = _packService.LoadAllPacks();
+        FilesVm.LoadExclusionPacks(packs, active);
+        if (!string.IsNullOrWhiteSpace(_packService.LastLoadWarning))
+        {
+            AddLog(LogLevel.Warning, _packService.LastLoadWarning);
+            ShowBanner(_packService.LastLoadWarning, isError: false);
+        }
+        else AddLog(LogLevel.Success, $"Reloaded {packs.Count} exclusion packs from disk.");
+        RefreshPackSuggestions();
+    }
+
+    private void RestoreBuiltInPacks()
+    {
+        try
+        {
+            _packService.RestoreBuiltInUserPacks();
+            var active = FilesVm.GetActivePackIds();
+            FilesVm.LoadExclusionPacks(_packService.LoadAllPacks(), active);
+            AddLog(LogLevel.Success, "Restored built-in exclusion packs to packs.json.");
+            RefreshPackSuggestions();
+        }
+        catch (Exception ex) { AddLog(LogLevel.Error, $"Failed to restore packs.json: {ex.Message}"); }
+    }
+
     public void RefreshProfileAnalysis(IReadOnlyList<CreatedOutputFile>? createdOutputs = null)
     {
         // Always refresh Effective Settings & Conflict Checker (even before running a scan!)
@@ -1295,6 +1467,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         if (cli.FormatOverride.HasValue) FilesVm.OutputFormat = cli.FormatOverride.Value;
         if (cli.MaxLinesOverride.HasValue) FilesVm.MaxLinesPerOutputText = cli.MaxLinesOverride.Value.ToString();
+        if (cli.PackIdsOverride.Count > 0)
+        {
+            FilesVm.SetActivePackIds(cli.PackIdsOverride);
+            AddLog(LogLevel.Info, $"Applied CLI exclusion packs: {string.Join(", ", cli.PackIdsOverride)}");
+        }
         if (!string.IsNullOrWhiteSpace(cli.SelectionFilePath))
         {
             if (SelectionResolver.TryLoadSelectionFile(cli.SelectionFilePath, out var dto, out var selErr) && dto is not null)
@@ -1364,6 +1541,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ExcludedDirectories = IsExportStructureTab ? ss.ExcludedDirectories : fs.ExcludedDirectories,
             ExcludedFiles = IsExportStructureTab ? ss.ExcludedFiles : fs.ExcludedFiles,
             IncludeGlobs = IsExportStructureTab ? ss.IncludeGlobs : fs.IncludeGlobs,
+            ActiveExclusionPackIds = [.. fs.ActiveExclusionPackIds],
             RespectGitIgnore = IsExportStructureTab ? ss.RespectGitIgnore : fs.RespectGitIgnore,
             MaxDepth = IsExportStructureTab ? (ss.UnlimitedDepth ? null : ss.MaxDepth) : (fs.UnlimitedDepth ? null : fs.MaxDepth),
             MaxFileSizeMb = fs.MaxFileSizeMb,
@@ -1986,6 +2164,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (result.TokensSaved > 0) SummaryMetrics.Add(new SummaryMetric("Tokens Saved", $"{result.TokensSaved:N0}"));
         SummaryMetrics.Add(new SummaryMetric("Source Size", $"{result.TotalSourceMb:0.##} MB"));
         SummaryMetrics.Add(new SummaryMetric("Skipped (.gitignore)", result.SkippedGitIgnore.ToString()));
+        if (result.ExcludedByPacksCount > 0)
+        {
+            var packDetail = string.Join(", ", result.ExcludedByPackCounts.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key}: {kv.Value}"));
+            SummaryMetrics.Add(new SummaryMetric("Excluded by Packs", $"{result.ExcludedByPacksCount:N0} ({packDetail})"));
+        }
+        if (result.PackOverriddenByManualInclude > 0)
+            SummaryMetrics.Add(new SummaryMetric("Manual Override (Packs)", result.PackOverriddenByManualInclude.ToString()));
         SummaryMetrics.Add(new SummaryMetric("Skipped (binary)", result.SkippedBinary.ToString()));
         SummaryMetrics.Add(new SummaryMetric("Skipped (large)", result.SkippedLarge.ToString()));
         SummaryMetrics.Add(new SummaryMetric("Skipped (secrets)", result.SkippedSecrets.ToString()));

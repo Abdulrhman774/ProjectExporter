@@ -23,6 +23,7 @@ public sealed class Preset
     public List<string> ExcludedDirectories { get; set; } = [];
     public List<string> ExcludedFiles { get; set; } = [];
     public List<string> IncludeGlobs { get; set; } = [];
+    public List<string> ActiveExclusionPackIds { get; set; } = [];
     public bool RespectGitIgnore { get; set; } = true;
     public int? MaxDepth { get; set; }
     public double MaxFileSizeMb { get; set; } = Defaults.DefaultMaxFileSizeMb;
@@ -68,6 +69,8 @@ public sealed class ExportFilesSettings
     public List<string> ExcludedDirectories { get; set; } = [.. Defaults.ExcludedDirectories];
     public List<string> ExcludedFiles { get; set; } = [];
     public List<string> IncludeGlobs { get; set; } = [];
+    public List<string> ActiveExclusionPackIds { get; set; } = [];
+    public Dictionary<string, List<string>> DismissedPackSuggestionsByRoot { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool RespectGitIgnore { get; set; } = true;
     public double MaxFileSizeMb { get; set; } = Defaults.DefaultMaxFileSizeMb;
 
@@ -138,6 +141,8 @@ public sealed class ExportStructureSettings
     public List<string> ExcludedDirectories { get; set; } = [.. Defaults.ExcludedDirectories];
     public List<string> ExcludedFiles { get; set; } = [];
     public List<string> IncludeGlobs { get; set; } = [];
+    public List<string> ActiveExclusionPackIds { get; set; } = [];
+    public Dictionary<string, List<string>> DismissedPackSuggestionsByRoot { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool RespectGitIgnore { get; set; } = true;
     public bool IncludeFiles { get; set; } = true;
     public string OutputFilePath { get; set; } = Defaults.GetDefaultStructureOutputFile();
@@ -167,7 +172,7 @@ public sealed class ExportStructureSettings
 
 public sealed class AppSettings
 {
-    public const int CurrentVersion = 8;
+    public const int CurrentVersion = 9;
 
     public int SettingsVersion { get; set; } = CurrentVersion;
     public ThemeMode Theme { get; set; } = ThemeMode.System;

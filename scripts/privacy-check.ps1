@@ -72,11 +72,75 @@ function Test-BufferForTerms([byte[]]$bytes, [string]$label) {
     }
 }
 
-# 1. Working tree text scan
-Write-Host "[privacy-check] Scanning working tree..." -ForegroundColor Gray
+function Decode-PdfHexString([string]$hexToken) {
+    $hex = ($hexToken.Trim('<', '>') -replace '\s', '')
+    if ($hex.Length -lt 2 -or ($hex.Length % 2) -ne 0) { return $hexToken }
+    try {
+        if ($hex.Length -ge 4 -and $hex.ToUpperInvariant().StartsWith("FEFF")) {
+            $b = New-Object byte[] (($hex.Length - 4) / 2)
+            for ($i = 0; $i -lt $b.Length; $i++) { $b[$i] = [Convert]::ToByte($hex.Substring(4 + $i * 2, 2), 16) }
+            return [System.Text.Encoding]::BigEndianUnicode.GetString($b)
+        }
+        if ($hex.Length -ge 4 -and $hex.ToUpperInvariant().StartsWith("FFFE")) {
+            $b = New-Object byte[] (($hex.Length - 4) / 2)
+            for ($i = 0; $i -lt $b.Length; $i++) { $b[$i] = [Convert]::ToByte($hex.Substring(4 + $i * 2, 2), 16) }
+            return [System.Text.Encoding]::Unicode.GetString($b)
+        }
+        $b = New-Object byte[] ($hex.Length / 2)
+        for ($i = 0; $i -lt $b.Length; $i++) { $b[$i] = [Convert]::ToByte($hex.Substring($i * 2, 2), 16) }
+        return [System.Text.Encoding]::UTF8.GetString($b)
+    } catch { return $hexToken }
+}
+
+function Test-PdfMetadata([string]$filePath, [string]$rel) {
+    $bytes = [System.IO.File]::ReadAllBytes($filePath)
+    if ($bytes.Length -eq 0) { return }
+    $latin = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
+    $chunks = [System.Collections.Generic.List[string]]::new()
+
+    # Extract Info dictionary entries (parenthesized or hex/UTF-16 strings)
+    $infoMatches = [regex]::Matches($latin, '/(Title|Author|Subject|Keywords|Creator|Producer|CreationDate|ModDate)\s*(\((?:\\.|[^\)])*\)|<[0-9A-Fa-f\s]+>)')
+    foreach ($m in $infoMatches) {
+        $key = $m.Groups[1].Value
+        $val = $m.Groups[2].Value
+        if ($val.StartsWith('<')) { $val = Decode-PdfHexString $val }
+        $chunks.Add("Info/$key=$val")
+    }
+
+    # Extract XMP metadata packets if present
+    $xmpMatches = [regex]::Matches($latin, '(?s)<x:xmpmeta.*?</x:xmpmeta>')
+    foreach ($xm in $xmpMatches) {
+        $chunks.Add("XMP=$($xm.Value)")
+    }
+
+    foreach ($chunk in $chunks) {
+        foreach ($term in $forbiddenTerms) {
+            if (Test-StringMatchesTerm $chunk $term) {
+                $hits.Add("[PDF-META] $rel matched forbidden term (len=$($term.Length))")
+            }
+        }
+        foreach ($rx in $builtInRegexes) {
+            if ($chunk -match $rx.Pattern) {
+                $hits.Add("[PDF-META:$($rx.Name)] $rel matched $($rx.Name)")
+            }
+        }
+    }
+}
+
+# 1. Working tree text scan (+ PDF metadata scan)
+Write-Host "[privacy-check] Scanning working tree (including PDF metadata)..." -ForegroundColor Gray
 $skipDirs = @("\bin\", "\obj\", "\.vs\", "\publish\", "\publish-small\", "\dist\", "\.git\")
-$binaryExts = @(".ico", ".bmp", ".png", ".jpg", ".exe", ".dll", ".zip", ".pdb", ".pfx")
+$binaryExts = @(".ico", ".bmp", ".png", ".jpg", ".exe", ".dll", ".zip", ".pdb", ".pfx", ".pdf")
 $skipNames = @(".privacy-terms.local", ".privacy-terms.local.example", "privacy-check.ps1")
+
+foreach ($pdf in (Get-ChildItem -Recurse -File -Filter "*.pdf" | Where-Object {
+    $full = $_.FullName
+    foreach ($d in $skipDirs) { if ($full -like "*$d*") { return $false } }
+    return $true
+})) {
+    $rel = $pdf.FullName.Substring($RepoRoot.Length + 1)
+    Test-PdfMetadata $pdf.FullName $rel
+}
 
 $workFiles = Get-ChildItem -Recurse -File | Where-Object {
     $full = $_.FullName

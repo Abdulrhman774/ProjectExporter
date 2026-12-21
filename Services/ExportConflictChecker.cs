@@ -162,6 +162,7 @@ public static class ExportConflictChecker
         [
             new("Profile", "Active Preset", hasPreset ? activeProfile!.Name : "None / Manual", hasPreset ? presetLabel : "Default"),
             new("Selection", "Active File Selection", selectionDesc, selectionSource),
+            new("Exclusions", "Exclusion Packs", options.ActiveExclusionPackIds.Count > 0 ? string.Join(", ", options.ActiveExclusionPackIds) : "None", cli.Contains("packs") ? "CLI flag" : (options.ActiveExclusionPackIds.Count > 0 ? "Manual" : "Default")),
             new("Delivery", "Delivery Mode", options.DeliveryMode.ToString(), SourceOf("deliveryMode", options.DeliveryMode != ExportDeliveryMode.BundledFiles)),
             new("Format", "Output Format", options.DeliveryMode == ExportDeliveryMode.RawPack ? "(N/A — Raw Pack)" : options.Format.ToString(), SourceOf("outputFormat", options.Format != OutputFormat.PlainText)),
             new("Format", "XML Schema", options.Format == OutputFormat.Xml ? options.XmlSchema.ToString() : "(N/A)", SourceOf("xmlSchema", options.XmlSchema != XmlSchemaKind.SimpleFileTags)),

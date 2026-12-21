@@ -16,6 +16,38 @@ public sealed record SourcePathItem(string Path, string GitBadge)
     public bool HasGitBadge => !string.IsNullOrEmpty(GitBadge);
 }
 
+public sealed class ExclusionPackItemVm : ObservableObject
+{
+    public ExclusionPackDefinition Definition { get; }
+    public string Id => Definition.Id;
+    public string Name => IsSubpack ? $"↳ {Definition.Name}" : Definition.Name;
+    public string Tooltip => Definition.FormatTooltip();
+    public bool IsSubpack { get; }
+    public bool IsSuggestOnly => Definition.SuggestOnly;
+
+    private bool _isEnabled;
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set => SetProperty(ref _isEnabled, value);
+    }
+
+    private string _previewText = string.Empty;
+    public string PreviewText
+    {
+        get => _previewText;
+        set { if (SetProperty(ref _previewText, value)) OnPropertyChanged(nameof(HasPreviewText)); }
+    }
+
+    public bool HasPreviewText => !string.IsNullOrWhiteSpace(PreviewText);
+
+    public ExclusionPackItemVm(ExclusionPackDefinition def, bool isSubpack)
+    {
+        Definition = def;
+        IsSubpack = isSubpack;
+    }
+}
+
 public sealed class ExportFilesViewModel : ObservableObject
 {
     private readonly GitService _gitService = new();
@@ -30,6 +62,87 @@ public sealed class ExportFilesViewModel : ObservableObject
     public ObservableCollection<string> IncludeGlobs { get; } = [];
     public ObservableCollection<TargetProfile> TargetProfiles { get; } = [];
     public ObservableCollection<string> TaskTemplates { get; } = [];
+    public ObservableCollection<ExclusionPackItemVm> ExclusionPacks { get; } = [];
+    public ObservableCollection<string> ActivePackTaggedChips { get; } = [];
+    public IReadOnlyList<ExclusionPackDefinition> LoadedPackCatalog { get; private set; } = [];
+    public Dictionary<string, List<string>> DismissedPackSuggestionsByRoot { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool HasActivePackChips => ActivePackTaggedChips.Count > 0;
+    public string ExclusionPacksHeaderSummary
+    {
+        get
+        {
+            int count = ExclusionPacks.Count(p => p.IsEnabled);
+            return count == 0
+                ? "Exclusion Packs (0 active — Respect .gitignore already covers many)"
+                : $"Exclusion Packs ({count} active — Respect .gitignore already covers many)";
+        }
+    }
+
+    public event Action? ExclusionPacksChanged;
+
+    public void LoadExclusionPacks(IReadOnlyList<ExclusionPackDefinition> catalog, IEnumerable<string>? activeIds = null)
+    {
+        LoadedPackCatalog = catalog;
+        var activeSet = new HashSet<string>(activeIds ?? GetActivePackIds(), StringComparer.OrdinalIgnoreCase);
+        ExclusionPacks.Clear();
+
+        foreach (var p in catalog)
+        {
+            var vm = new ExclusionPackItemVm(p, isSubpack: false) { IsEnabled = activeSet.Contains(p.Id) };
+            vm.PropertyChanged += OnPackItemChanged;
+            ExclusionPacks.Add(vm);
+            foreach (var sub in p.Subpacks)
+            {
+                var svm = new ExclusionPackItemVm(sub, isSubpack: true) { IsEnabled = activeSet.Contains(sub.Id) };
+                svm.PropertyChanged += OnPackItemChanged;
+                ExclusionPacks.Add(svm);
+            }
+        }
+        SyncActivePackChips();
+    }
+
+    private void OnPackItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ExclusionPackItemVm.IsEnabled))
+        {
+            SyncActivePackChips();
+            ExclusionPacksChanged?.Invoke();
+        }
+    }
+
+    public List<string> GetActivePackIds() =>
+        ExclusionPacks.Where(p => p.IsEnabled).Select(p => p.Id).ToList();
+
+    public void SetActivePackIds(IEnumerable<string> ids)
+    {
+        var set = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+        foreach (var p in ExclusionPacks)
+            p.IsEnabled = set.Contains(p.Id);
+        SyncActivePackChips();
+    }
+
+    public List<string> ClearActivePacksAndGetSnapshot()
+    {
+        var prev = GetActivePackIds();
+        foreach (var p in ExclusionPacks) p.IsEnabled = false;
+        SyncActivePackChips();
+        return prev;
+    }
+
+    public void SyncActivePackChips()
+    {
+        ActivePackTaggedChips.Clear();
+        foreach (var p in ExclusionPacks.Where(x => x.IsEnabled))
+        {
+            var tag = p.Definition.Name;
+            foreach (var d in p.Definition.Directories) ActivePackTaggedChips.Add($"{d}/ [{tag}]");
+            foreach (var a in p.Definition.AnchoredOnly) ActivePackTaggedChips.Add($"/{a}/ [{tag}]");
+            foreach (var f in p.Definition.Files) ActivePackTaggedChips.Add($"{f} [{tag}]");
+        }
+        OnPropertyChanged(nameof(HasActivePackChips));
+        OnPropertyChanged(nameof(ExclusionPacksHeaderSummary));
+    }
 
     // ==================== UNIFIED PER-ROOT SELECTION STATE (PHASE 2) ====================
     public Dictionary<string, RootSelectionState> SelectionsByRoot { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -1376,6 +1489,10 @@ public sealed class ExportFilesViewModel : ObservableObject
             ReplaceCollection(ExcludedDirectories, s.ExcludedDirectories.Count > 0 ? s.ExcludedDirectories : Defaults.ExcludedDirectories);
             ReplaceCollection(ExcludedFiles, s.ExcludedFiles);
             ReplaceCollection(IncludeGlobs, s.IncludeGlobs);
+            SetActivePackIds(s.ActiveExclusionPackIds ?? []);
+            DismissedPackSuggestionsByRoot = s.DismissedPackSuggestionsByRoot is { Count: > 0 }
+                ? s.DismissedPackSuggestionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.ToList(), StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             RespectGitIgnore = s.RespectGitIgnore;
             MaxFileSizeMbText = (s.MaxFileSizeMb > 0 ? s.MaxFileSizeMb : Defaults.DefaultMaxFileSizeMb).ToString(CultureInfo.InvariantCulture);
             SplitMode = s.SplitMode;
@@ -1488,6 +1605,8 @@ public sealed class ExportFilesViewModel : ObservableObject
         ExcludedDirectories = [.. ExcludedDirectories],
         ExcludedFiles = [.. ExcludedFiles],
         IncludeGlobs = [.. IncludeGlobs],
+        ActiveExclusionPackIds = GetActivePackIds(),
+        DismissedPackSuggestionsByRoot = DismissedPackSuggestionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.ToList(), StringComparer.OrdinalIgnoreCase),
         RespectGitIgnore = RespectGitIgnore,
         MaxFileSizeMb = double.TryParse(MaxFileSizeMbText, NumberStyles.Float, CultureInfo.InvariantCulture, out double sz) && sz > 0 ? sz : Defaults.DefaultMaxFileSizeMb,
         SplitMode = SplitMode,
@@ -1571,6 +1690,7 @@ public sealed class ExportFilesViewModel : ObservableObject
             if (preset.ExcludedDirectories.Count > 0) ReplaceCollection(ExcludedDirectories, preset.ExcludedDirectories);
             ReplaceCollection(ExcludedFiles, preset.ExcludedFiles);
             ReplaceCollection(IncludeGlobs, preset.IncludeGlobs);
+            SetActivePackIds(preset.ActiveExclusionPackIds ?? []);
             RespectGitIgnore = preset.RespectGitIgnore;
             UnlimitedDepth = preset.MaxDepth is null;
             if (preset.MaxDepth is >= 1) MaxDepthText = preset.MaxDepth.Value.ToString(CultureInfo.InvariantCulture);
@@ -1638,6 +1758,8 @@ public sealed class ExportFilesViewModel : ObservableObject
             ExcludedDirectories = [.. ExcludedDirectories],
             ExcludedFiles = [.. ExcludedFiles],
             IncludeGlobs = [.. IncludeGlobs],
+            ActiveExclusionPackIds = GetActivePackIds(),
+            ExclusionPackCatalog = LoadedPackCatalog.Count > 0 ? LoadedPackCatalog : null,
             RespectGitIgnore = RespectGitIgnore,
             MaxFileSizeMb = double.Parse(MaxFileSizeMbText, NumberStyles.Float, CultureInfo.InvariantCulture),
             SplitMode = SplitMode,

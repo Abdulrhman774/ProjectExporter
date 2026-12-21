@@ -60,7 +60,7 @@ Example: exporting an ASP.NET Core + Angular repository (`D:\Work\ShopApp`) for 
 
 ### Export Files
 - **Source Paths**: Add folders/files, paste/type a manual path (validated on disk), drag-and-drop from Explorer, or clear all with instant Undo (`Ctrl+Z`). Git repos show branch and dirty (`*`) badges.
-- **Filters & Exclusions**: Chip inputs with paste-splitting (`node_modules, dist, .git`), instant `✕` Clear + Undo, separate `↺ Defaults` for Excluded Directories, wildcard globs (`*.min.js`, `**/generated/**`), optional **Include only paths matching** globs, and **Respect `.gitignore`** (root, nested subdirectories, and `.git/info/exclude`).
+- **Filters, Exclusions & Exclusion Packs**: Chip inputs with paste-splitting (`node_modules, dist, .git`), instant `✕` Clear + Undo, separate `↺ Defaults` for Excluded Directories, wildcard globs (`*.min.js`, `**/generated/**`), optional **Include only paths matching** globs, **Respect `.gitignore`** (root, nested subdirectories, and `.git/info/exclude`), and additive **Exclusion Packs** (data-driven via `%APPDATA%\ProjectExporter\packs.json`) with per-pack **Preview** (files & KB before enabling), `[Pack Name]` tagged chips, and a dismissible **Project Detection** banner that never auto-applies silently. Manually re-included files in the Selection model stay included even if an active pack would exclude them.
 - **Output, Format, Split, Cleanup & Git**: Choose format, sorting (`ByPath`, `ByImportance`, `BySizeDescending`, `ByExtension`), cleanup/minify toggles, duplicate/minified skipping, Git filter modes (`All`, `Changed`, `Staged`, `SinceRef`, `LastNCommits`, optional `git diff`), and incremental `"Re-export only if changed"` or **Watch mode**.
 - **Scan & Preview (`Ctrl+P`) & Unified Selection Model**: Sortable DataGrid with search box, filter (`All` / `Only Manual Exclusions` / `Only NEW`), `NEW` / `Excluded` flags, suspicious-row tooltips, right-click *Exclude folder* / *Exclude extension*, `"Use exactly these files"`, and `"Export selection.json"`. Unticking files is stored per source root and respected identically by **Run (`Ctrl+R`)**, **Export Selected**, **Export All**, and **Raw Pack**:
   - **Exclusion mode** *(default)*: fresh walk minus manual exclusions; new files added on disk are included automatically and flagged `NEW`.
@@ -167,6 +167,30 @@ Flags:
 - `--max-lines <N>` / `--max-tokens <N>` / `--max-chars <N>` — override limits (automatically enforced strictly unless `--limit-enforcement soft` is passed)
 - `--limit-enforcement strict|soft` — enforce strict splitting or soft warnings only
 - `--selection "<file.json>"` — apply a saved selection JSON (`{"mode":"exclusion"|"exact","excluded":[...],"included":[...],"files":[...]}` with paths relative to each root)
+- `--packs <id1,id2>` — enable specific exclusion packs (e.g. `--packs node-angular,lock-files`)
+- `--suggest-packs` — detect and print suggested exclusion packs for the given root(s) and exit
+
+---
+
+### Built-In Exclusion Packs Reference (`packs.json`)
+
+> **Note:** `Respect .gitignore` already covers many of these folders. Ambiguous folder names (`bin`, `env`, `venv`, `build`, `out`, `dist`, `target`, `tmp`, `temp`, `logs`, `volumes`) are excluded **only when anchored at the project root AND confirmed by a marker file** (or `pyvenv.cfg` for Python virtualenvs). Critical config files (`Dockerfile`, `docker-compose*.yml`, `.dockerignore`, `go.mod`, `go.sum`, `Cargo.toml`, `package.json`, `angular.json`, `tsconfig.json`, `*.csproj`, `pyproject.toml`, `requirements.txt`, `README*`) are never excluded.
+
+| Pack ID | Name | Markers | Directories | Root-Anchored (Marker-Confirmed) | Files |
+|---|---|---|---|---|---|
+| `node-angular` | Node / Angular *(+ `node-angular-tests` sub-pack: `*.spec.*`, `*.test.*`, `*.snap`, OFF by default)* | `package.json`, `angular.json`, `nx.json` *(also suggests `lock-files`)* | `node_modules`, `.angular`, `.nx`, `.npm`, `.yarn`, `.pnpm-store`, `.parcel-cache`, `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `coverage` | `dist`, `build`, `out` | `*.map`, `*.min.js`, `*.min.css`, `*.tsbuildinfo`, `npm-debug.log*`, `yarn-*.log*` |
+| `dotnet` | .NET / C# | `*.csproj`, `*.sln`, `*.slnx`, `*.fsproj`, `Directory.Build.props` *(also suggests `lock-files`)* | `obj`, `.vs`, `TestResults`, `BenchmarkDotNet.Artifacts` *(no bare `packages`)* | `bin`, `publish`, `publish-small` | `*.user`, `*.suo`, `*.userosscache`, `*.sln.docstates`, `*.nupkg`, `*.snupkg`, `*.pdb`, `*.cache`, `*.dll`, `*.exe` |
+| `python` | Python | `pyproject.toml`, `requirements.txt`, `setup.py`, `Pipfile`, `pyvenv.cfg` *(also suggests `lock-files`)* | `__pycache__`, `.venv`, `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, `.tox`, `.nox`, `.hypothesis`, `.ipynb_checkpoints`, `*.egg-info`, `htmlcov` | `venv`, `env`, `build`, `dist` | `*.pyc`, `*.pyo`, `*.pyd`, `.coverage`, `.coverage.*` |
+| `docker` | Docker (Conservative) | `Dockerfile`, `docker-compose.yml/yaml`, `compose.yml/yaml` | `.docker` | `volumes`, `pgdata`, `mysql-data`, `redis-data`, `docker-data`, `logs` | `*.log` |
+| `java` | Java / Gradle / Maven | `pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle*` | `.gradle`, `.mvn` | `target`, `build`, `out` | `*.class`, `*.jar`, `*.war`, `*.ear`, `hs_err_pid*` |
+| `go` | Go | `go.mod` | `vendor` | `bin`, `dist` | `*.test`, `*.out`, `coverage.out` |
+| `rust` | Rust | `Cargo.toml` *(also suggests `lock-files`)* | *(none)* | `target` | `*.rlib`, `*.rmeta` |
+| `php` | PHP / Composer | `composer.json` *(also suggests `lock-files`)* | `vendor`, `.phpunit.cache` | `storage/framework/cache`, `storage/logs` | `.phpunit.result.cache` |
+| `ide-files` | IDE & Editor Junk *(+ `vscode-settings` sub-pack: `.vscode`, OFF by default)* | `.idea`, `.vscode` | `.idea`, `.fleet`, `.settings`, `.metadata` | *(none)* | `*.iml`, `*.swp`, `*.swo`, `*~`, `*.sublime-workspace`, `.project`, `.classpath` |
+| `git-os` | Git & OS Junk | `.git` | `.git`, `__MACOSX` | *(none)* | `.DS_Store`, `Thumbs.db`, `desktop.ini`, `._*`, `*.lnk` |
+| `assets-media` | Assets & Media *(+ `assets-svg-vendor` sub-pack: `wwwroot/lib`, `*.svg`, OFF by default)* | *(manual opt-in)* | *(none)* | *(none)* | `*.png`, `*.jpg`, `*.jpeg`, `*.gif`, `*.webp`, `*.bmp`, `*.ico`, `*.tiff`, `*.mp4`, `*.mov`, `*.avi`, `*.mkv`, `*.mp3`, `*.wav`, `*.ogg`, `*.flac`, `*.woff*`, `*.ttf`, `*.eot`, `*.otf`, `*.pdf`, `*.zip`, `*.tar`, `*.gz`, `*.7z`, `*.rar` |
+| `lock-files` | All Lock Files | `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Cargo.lock`, `composer.lock`, `packages.lock.json` | *(none)* | *(none)* | `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lockb`, `bun.lock`, `packages.lock.json`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `Cargo.lock`, `composer.lock`, `Gemfile.lock`, `flake.lock`, `mix.lock` |
+| `generic-build` | Generic Build / Cache / Logs *(suggest-only; never auto-applied)* | *(none)* | `.cache`, `.temp`, `.tmp` | `tmp`, `temp`, `logs`, `out`, `build`, `dist` | `*.log`, `*.tmp`, `*.bak`, `*.orig` |
 - `--limit-enforcement strict|soft` — explicitly choose strict splitting vs. soft warnings only
 - `--output "<path>"` — override output folder or structure file
 - `--data-dir "<path>"` — use a custom data directory instead of `%APPDATA%\ProjectExporter`

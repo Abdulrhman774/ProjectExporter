@@ -19,6 +19,8 @@ public sealed class CliArguments
     public int? MaxCharsOverride { get; set; }
     public LimitEnforcementMode? LimitEnforcementOverride { get; set; }
     public string? SelectionFilePath { get; set; }
+    public List<string> PackIdsOverride { get; } = [];
+    public bool SuggestPacksOnly { get; set; }
     public bool Silent { get; set; }
 
     public string? ResolveTaskText()
@@ -75,6 +77,13 @@ public sealed class CliArguments
             }
             else if (arg.Equals("--selection", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 parsed.SelectionFilePath = args[++i].Trim().Trim('"');
+            else if (arg.Equals("--packs", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                foreach (var id in args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    parsed.PackIdsOverride.Add(id);
+            }
+            else if (arg.Equals("--suggest-packs", StringComparison.OrdinalIgnoreCase))
+                parsed.SuggestPacksOnly = true;
             else if (!arg.StartsWith("--", StringComparison.Ordinal))
             {
                 var p = arg.Trim().Trim('"');
@@ -114,6 +123,7 @@ public static class CliRunner
                 if (preset.ExcludedDirectories.Count > 0) fs.ExcludedDirectories = [.. preset.ExcludedDirectories];
                 fs.ExcludedFiles = [.. preset.ExcludedFiles];
                 fs.IncludeGlobs = [.. preset.IncludeGlobs];
+                fs.ActiveExclusionPackIds = [.. preset.ActiveExclusionPackIds];
                 fs.RespectGitIgnore = preset.RespectGitIgnore;
                 fs.UnlimitedDepth = preset.MaxDepth is null;
                 if (preset.MaxDepth is >= 1) fs.MaxDepth = preset.MaxDepth.Value;
@@ -207,6 +217,9 @@ public static class CliRunner
             effectiveSelections = SelectionResolver.BuildRootSelectionsFromDto(dto, fs.SourcePaths);
         }
 
+        if (cli.PackIdsOverride.Count > 0)
+            fs.ActiveExclusionPackIds = [.. cli.PackIdsOverride];
+
         return new ExportFilesOptions
         {
             SourcePaths = fs.SourcePaths,
@@ -215,6 +228,7 @@ public static class CliRunner
             ExcludedDirectories = fs.ExcludedDirectories,
             ExcludedFiles = fs.ExcludedFiles,
             IncludeGlobs = fs.IncludeGlobs,
+            ActiveExclusionPackIds = fs.ActiveExclusionPackIds,
             RespectGitIgnore = fs.RespectGitIgnore,
             MaxFileSizeMb = fs.MaxFileSizeMb,
             SplitMode = fs.SplitMode,
@@ -283,6 +297,23 @@ public static class CliRunner
         var settings = settingsService.Load();
         var profileService = new TargetProfileService();
         var profiles = profileService.LoadProfiles();
+
+        if (cli.SuggestPacksOnly)
+        {
+            var roots = cli.Paths.Count > 0 ? cli.Paths : settings.ExportFiles.SourcePaths;
+            var packService = new ExclusionPackService();
+            var catalog = packService.LoadAllPacks();
+            var suggestions = ExclusionPackService.DetectSuggestedPacks(roots, catalog);
+            if (suggestions.Count == 0)
+                Console.WriteLine("No exclusion packs detected for the provided root(s).");
+            else
+            {
+                Console.WriteLine("Suggested exclusion packs:");
+                foreach (var s in suggestions)
+                    Console.WriteLine($"  - {s.PackId} ({s.PackName}) [marker: {s.MatchedMarker}]");
+            }
+            return 0;
+        }
 
         if (!string.IsNullOrWhiteSpace(cli.PresetName) &&
             !settings.Presets.Any(p => p.Name.Equals(cli.PresetName, StringComparison.OrdinalIgnoreCase)))

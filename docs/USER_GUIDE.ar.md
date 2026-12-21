@@ -62,7 +62,7 @@
 
 ### تبويب `Export Files`
 - **مسارات المصدر (`Source Paths`)**: إضافة مجلدات أو ملفات، كتابة مسار يدويًا مع التحقق من وجوده، السحب والإفلات، ومسح فوري مع تراجع (`Ctrl+Z`). يعرض حالة `Git` (الفرع وعلامة `*` للتعديلات).
-- **الفلاتر والاستثناءات**: إدخال سريع بالوسوم (يدعم لصق قائمة مثل `node_modules, dist, .git`)، زر مسح `✕` مع تراجع، زر `↺ Defaults` لاستعادة المجلدات المستثناة، أنماط `Glob` مثل `*.min.js` و`**/generated/**`، واحترام ملفات `.gitignore` في الجذر والمجلدات الفرعية و`.git/info/exclude`.
+- **الفلاتر والاستثناءات وحزم الاستثناء (`Exclusion Packs`)**: إدخال سريع بالوسوم (يدعم لصق قائمة مثل `node_modules, dist, .git`)، زر مسح `✕` مع تراجع، زر `↺ Defaults`، أنماط `Glob`، واحترام `.gitignore` (الذي يغطي كثيرًا من مجلدات البناء تلقائيًا). بالإضافة إلى **حزم استثناء جاهزة وآمنة** (`packs.json`) لكل بيئة (`Node / Angular`، `.NET`، `Python`، `Docker`، `Java`، `Go`، `Rust`، `PHP`، `IDE`، `Assets`، و`All Lock Files`) مع زر `Preview` لمعاينة عدد الملفات والحجم قبل التفعيل، واكتشاف تلقائي للمشروع يقترح الحزم المناسبة دون تطبيقها بصمت. الأسماء العامة (`bin`, `build`, `dist`, `target`, `venv`) لا تُستثنى إلا عند جذر المشروع وبوجود ملف دال على نوع المشروع.
 - **التنسيق والتنظيف و`Git`**: اختيار تنسيق الإخراج، الترتيب (`ByPath`, `ByImportance`, `BySizeDescending`, `ByExtension`)، خيارات تنظيف الأسطر والتعليقات، تخطي الملفات المكررة أو المضغوطة، فلاتر `Git` (`Changed`, `Staged`, `SinceRef`, `LastNCommits`, `git diff`)، ووضع المراقبة التلقائية `Watch`.
 - **المعاينة (`Scan & Preview`) ونموذج الاختيار الموحّد**: جدول قابل للفرز والبحث مع فلتر (`All` / `Only Manual Exclusions` / `Only NEW`)، شارات `NEW` و`Excluded`، تنبيهات للصفوف المشبوهة، قائمة زر أيمن لاستثناء مجلد أو امتداد، وزر `Use exactly these files` و`Export selection.json`. إلغاء تحديد أي ملف يُحفظ لكل مجلد جذر ويُحترَم بنفس الطريقة في `Run (Ctrl+R)` و`Export Selected` و`Export All` و`Raw Pack`:
   - **وضع الاستثناء (`Exclusion mode` — الافتراضي)**: فحص جديد مطروحًا منه استثناءاتك اليدوية؛ أي ملف جديد يظهر على القرص يُضاف تلقائيًا بشارة `NEW`.
@@ -167,6 +167,8 @@ ProjectExporter.exe "D:\MyApp" --profile deepseek --task "Find bugs" --output "D
 - `--max-lines <N>` / `--max-tokens <N>` / `--max-chars <N>` — تحديد الحدود (تُطبَّق بصرامة تلقائيًا إلا إذا مرّرت `--limit-enforcement soft`)
 - `--limit-enforcement strict|soft` — اختيار التطبيق الصارم أو التحذيرات الناعمة فقط
 - `--selection "<file.json>"` — تطبيق ملف اختيار محفوظ بصيغة JSON (`exclusion` أو `exact` بمسارات نسبية لكل مجلد جذر)
+- `--packs <id1,id2>` — تفعيل حزم استثناء محددة (مثل `--packs node-angular,lock-files`)
+- `--suggest-packs` — اكتشاف وطباعة حزم الاستثناء المقترحة للمشروع دون تشغيل التصدير
 - `--output "<path>"` — تحديد مسار الإخراج
 - `--data-dir "<path>"` — تحديد مجلد بيانات مخصص بدل `%APPDATA%\ProjectExporter`
 - `--run --silent` — تشغيل صامت دون واجهة رسومية (يعيد `0` عند النجاح أو `1` عند الخطأ)

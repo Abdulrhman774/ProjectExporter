@@ -8,6 +8,8 @@ public sealed class ExportFilesOptions
     public IReadOnlyList<string> ExcludedDirectories { get; init; } = [];
     public IReadOnlyList<string> ExcludedFiles { get; init; } = [];
     public IReadOnlyList<string> IncludeGlobs { get; init; } = [];
+    public IReadOnlyList<string> ActiveExclusionPackIds { get; init; } = [];
+    public IReadOnlyList<ExclusionPackDefinition>? ExclusionPackCatalog { get; init; }
     public bool RespectGitIgnore { get; init; } = true;
     public double MaxFileSizeMb { get; init; } = Defaults.DefaultMaxFileSizeMb;
 
@@ -123,6 +125,9 @@ public sealed class ExportFilesResult
     public int SkippedLarge { get; init; }
     public int SkippedLinks { get; init; }
     public int SkippedGitIgnore { get; init; }
+    public int ExcludedByPacksCount { get; init; }
+    public Dictionary<string, int> ExcludedByPackCounts { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public int PackOverriddenByManualInclude { get; init; }
     public int SkippedSecrets { get; init; }
     public int SkippedMinified { get; init; }
     public int SkippedDuplicates { get; init; }

@@ -88,6 +88,8 @@ public sealed class SettingsService
         s.ExportFiles.IncludeGlobs ??= [];
         s.ExportFiles.ManualOverrides ??= [];
         s.ExportFiles.SelectionsByRoot ??= new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase);
+        s.ExportFiles.ActiveExclusionPackIds ??= [];
+        s.ExportFiles.DismissedPackSuggestionsByRoot ??= new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         s.ExportStructure ??= new ExportStructureSettings();
         s.ExportStructure.IncludeGlobs ??= [];
         s.Presets ??= Defaults.CreateDefaultPresets();
@@ -169,6 +171,14 @@ public sealed class SettingsService
             s.ExportFiles.SelectionsByRoot ??= new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in s.Presets)
                 p.SelectionsByRoot ??= new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        if (s.SettingsVersion < 9)
+        {
+            s.ExportFiles.ActiveExclusionPackIds ??= [];
+            s.ExportFiles.DismissedPackSuggestionsByRoot ??= new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in s.Presets)
+                p.ActiveExclusionPackIds ??= [];
         }
 
         // Prune removed-root selections older than 30 days

@@ -365,6 +365,81 @@
                                                                ItemsCleared="ChipControl_ItemsCleared" Placeholder="e.g. src/**, **/*.service.ts..." />
                                 </StackPanel>
                             </Grid>
+
+                            <!-- PROJECT DETECTION SUGGESTED PACKS BANNER (dismissible, never auto-applied) -->
+                            <Border Visibility="{Binding HasPackSuggestions, Converter={StaticResource BoolToVis}}"
+                                    Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,10,0,0">
+                                <WrapPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding PackSuggestionsBannerText}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                               FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2,12,2" />
+                                    <Button Content="Apply" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ApplySuggestedPacksCommand}"
+                                            Padding="10,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,6,2" />
+                                    <Button Content="Dismiss" Command="{Binding DismissPackSuggestionsCommand}"
+                                            Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,0,2" />
+                                </WrapPanel>
+                            </Border>
+
+                            <!-- COMPACT EXCLUSION PACKS SECTION (additive, safe root-anchored matching) -->
+                            <Expander Header="{Binding FilesVm.ExclusionPacksHeaderSummary}" IsExpanded="False" Padding="10" Margin="0,10,0,0">
+                                <StackPanel Margin="0,6,0,0">
+                                    <TextBlock Text="Note: 'Respect .gitignore' already covers many build/cache folders. Ambiguous names (bin, build, dist, target, venv, logs, volumes) only match at the project root when confirmed by a marker file. Disabling a pack removes only its items and never touches your manual chips."
+                                               FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                    <WrapPanel Margin="0,0,0,8">
+                                        <Button Content="Open packs.json" Command="{Binding OpenPacksJsonCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                        <Button Content="Reload packs" Command="{Binding ReloadPacksCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                        <Button Content="Restore built-in" Command="{Binding RestoreBuiltInPacksCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                        <Button Content="Clear active packs" Command="{Binding ClearExclusionPacksCommand}"
+                                                Visibility="{Binding FilesVm.HasActivePackChips, Converter={StaticResource BoolToVis}}"
+                                                Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
+                                    </WrapPanel>
+
+                                    <ItemsControl ItemsSource="{Binding FilesVm.ExclusionPacks}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                                        BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="0,0,8,6" ToolTip="{Binding Tooltip}">
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <CheckBox Content="{Binding Name}" IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                                      FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                            <Button Content="Preview"
+                                                                    Command="{Binding DataContext.PreviewPackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Padding="6,1" FontSize="11" VerticalAlignment="Center"
+                                                                    ToolTip="Calculate how many files &amp; KB this pack would exclude for the current roots before enabling it" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding PreviewText}" Visibility="{Binding HasPreviewText, Converter={StaticResource BoolToVis}}"
+                                                                   FontSize="11" Foreground="{DynamicResource AccentHoverBrush}" Margin="0,3,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Active pack-tagged chips (read-only visual tags; never modifies manual chips) -->
+                                    <StackPanel Visibility="{Binding FilesVm.HasActivePackChips, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
+                                        <TextBlock Text="Active pack entries (tagged by pack name):" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <ItemsControl ItemsSource="{Binding FilesVm.ActivePackTaggedChips}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{DynamicResource ChipBackgroundBrush}" BorderBrush="{DynamicResource ChipBorderBrush}"
+                                                            BorderThickness="1" CornerRadius="10" Padding="7,2" Margin="0,0,5,5">
+                                                        <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource ChipTextBrush}" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Expander>
                         </StackPanel>
                     </Border>
 

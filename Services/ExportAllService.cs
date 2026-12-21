@@ -70,6 +70,8 @@ public sealed class ExportAllService
             ExcludedDirectories = filesOpt.ExcludedDirectories,
             ExcludedFiles = filesOpt.ExcludedFiles,
             IncludeGlobs = filesOpt.IncludeGlobs,
+            ActiveExclusionPackIds = filesOpt.ActiveExclusionPackIds,
+            ExclusionPackCatalog = filesOpt.ExclusionPackCatalog,
             RespectGitIgnore = filesOpt.RespectGitIgnore,
             MaxFileSizeMb = filesOpt.MaxFileSizeMb,
             SplitMode = filesOpt.SplitMode,

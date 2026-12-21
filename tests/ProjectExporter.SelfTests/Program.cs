@@ -12,7 +12,7 @@ void Assert(bool cond, string message)
     if (!cond) throw new Exception("ASSERTION FAILED: " + message);
 }
 
-Console.WriteLine("Running ProjectExporter Phase 2 full self-test suite (21 suites + 10 golden baselines)...\n");
+Console.WriteLine("Running ProjectExporter Phase 3 full self-test suite (22 suites + 10 golden baselines)...\n");
 
 string FindRepoRoot()
 {
@@ -1384,7 +1384,7 @@ try
         File.WriteAllText(v7Path, """{ "SettingsVersion": 7, "ExportFiles": { "TargetProfileId": "none", "SourcePaths": ["C:\\Active"] } }""");
         var v7Svc = new SettingsService(v7Path);
         var mig8 = v7Svc.Load();
-        Assert(File.Exists(v7Path + ".pre-v8.bak"), "21e .pre-v8.bak backup created");
+        Assert(File.Exists(v7Path + $".pre-v{AppSettings.CurrentVersion}.bak"), $"21e .pre-v{AppSettings.CurrentVersion}.bak backup created");
         Assert(mig8.SettingsVersion == AppSettings.CurrentVersion && mig8.ExportFiles.SelectionsByRoot is not null, "21e v7->v8 migrated");
 
         mig8.ExportFiles.SelectionsByRoot![rootAKey] = selExclusion[rootAKey].Clone();
@@ -1423,7 +1423,148 @@ try
         Console.WriteLine("[PASS] 21. Phase 2 Unified Selection Model (Run==ExportSelected, Exclusion/Exact, NEW/Missing/Renamed, 2 roots, RawPack/ExportAll, v8 migration/prune, CLI --selection)");
     }
 
-    Console.WriteLine("\nALL 21 SELF-TEST SUITES PASSED!");
+    // ==================== SUITE 22: PHASE 3 SAFER EXCLUSION PACKS ====================
+    {
+        var builtInPacks = ExclusionPackService.LoadBuiltInPacks();
+        Assert(builtInPacks.Count >= 13, $"22a loaded built-in packs from embedded packs.json (got {builtInPacks.Count})");
+
+        // Verify lock files live ONLY in lock-files (zero overlap with language packs)
+        foreach (var lp in builtInPacks.Where(p => !p.Id.Equals("lock-files", StringComparison.OrdinalIgnoreCase)))
+        {
+            Assert(!lp.Files.Any(f => f.Contains("lock", StringComparison.OrdinalIgnoreCase)), $"22a no lock file in pack {lp.Id}");
+        }
+        // Verify dotnet has NO bare "packages"
+        var dotnetPack = builtInPacks.First(p => p.Id == "dotnet");
+        Assert(!dotnetPack.Directories.Contains("packages", StringComparer.OrdinalIgnoreCase) &&
+               !dotnetPack.AnchoredOnly.Contains("packages", StringComparer.OrdinalIgnoreCase), "22a dotnet omits bare packages");
+        // Verify generic-build is suggestOnly
+        Assert(builtInPacks.First(p => p.Id == "generic-build").SuggestOnly, "22a generic-build is suggestOnly");
+
+        // 22b. Safety: enabling ALL built-in top-level packs NEVER excludes critical project/config/source files
+        var safeDir = Path.Combine(tmpRoot, "p3_safety");
+        Directory.CreateDirectory(Path.Combine(safeDir, "src", "build"));
+        Directory.CreateDirectory(Path.Combine(safeDir, "packages", "shared"));
+        Directory.CreateDirectory(Path.Combine(safeDir, "public"));
+        Directory.CreateDirectory(Path.Combine(safeDir, "static"));
+        var protectedFiles = new[]
+        {
+            "Dockerfile", "docker-compose.yml", ".dockerignore",
+            "go.mod", "go.sum", "Cargo.toml", "package.json", "angular.json", "tsconfig.json",
+            "App.csproj", "pyproject.toml", "requirements.txt", "README.md",
+            "src/Program.cs", "src/build/Helper.cs", "packages/shared/index.ts", "public/app.ts", "static/main.ts"
+        };
+        foreach (var rel in protectedFiles)
+        {
+            var full = Path.Combine(safeDir, rel.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllText(full, "// valuable content\n");
+        }
+        // Add real junk that SHOULD be excluded when packs are active
+        Directory.CreateDirectory(Path.Combine(safeDir, "node_modules", "pkg"));
+        File.WriteAllText(Path.Combine(safeDir, "node_modules", "pkg", "index.js"), "module.exports = {};\n");
+        File.WriteAllText(Path.Combine(safeDir, "package-lock.json"), "{}\n");
+        Directory.CreateDirectory(Path.Combine(safeDir, "dist")); // root-anchored + package.json marker present!
+        File.WriteAllText(Path.Combine(safeDir, "dist", "bundle.js"), "console.log(1);\n");
+
+        var allTopIds = builtInPacks.Select(p => p.Id).ToList();
+        var allMatcher = new ExclusionPackMatcher(allTopIds, builtInPacks);
+        foreach (var rel in protectedFiles)
+        {
+            var full = Path.Combine(safeDir, rel.Replace('/', Path.DirectorySeparatorChar));
+            var hit = allMatcher.MatchFile(safeDir, full);
+            Assert(hit is null, $"22b critical file '{rel}' must NEVER be excluded (matched {hit?.PackId})");
+        }
+        Assert(allMatcher.MatchFile(safeDir, Path.Combine(safeDir, "node_modules", "pkg", "index.js"))?.PackId == "node-angular", "22b node_modules excluded");
+        Assert(allMatcher.MatchFile(safeDir, Path.Combine(safeDir, "dist", "bundle.js"))?.PackId == "node-angular", "22b root dist excluded with marker");
+        Assert(allMatcher.MatchFile(safeDir, Path.Combine(safeDir, "package-lock.json"))?.PackId == "lock-files", "22b package-lock.json excluded by lock-files");
+
+        // 22c. Ambiguous "build" folder WITHOUT a project marker is NOT excluded by node-angular/java/python!
+        var noMarkerDir = Path.Combine(tmpRoot, "p3_nomarker");
+        Directory.CreateDirectory(Path.Combine(noMarkerDir, "build"));
+        File.WriteAllText(Path.Combine(noMarkerDir, "build", "Script.cs"), "public class Script {}\n");
+        var langMatcher = new ExclusionPackMatcher(["node-angular", "java", "python"], builtInPacks);
+        Assert(langMatcher.MatchFile(noMarkerDir, Path.Combine(noMarkerDir, "build", "Script.cs")) is null,
+            "22c ambiguous 'build/' without marker is NOT excluded");
+
+        // Python venv self-identifies via pyvenv.cfg even without pyproject.toml
+        Directory.CreateDirectory(Path.Combine(noMarkerDir, "venv", "lib"));
+        File.WriteAllText(Path.Combine(noMarkerDir, "venv", "pyvenv.cfg"), "home = /usr/bin\n");
+        File.WriteAllText(Path.Combine(noMarkerDir, "venv", "lib", "mod.py"), "x = 1\n");
+        Assert(langMatcher.MatchFile(noMarkerDir, Path.Combine(noMarkerDir, "venv", "lib", "mod.py"))?.PackId == "python",
+            "22c Python venv with pyvenv.cfg IS excluded");
+
+        // 22d. FileExporterService integration: pack counts + toggling OFF + manual include override!
+        var p3Exp = new FileExporterService();
+        var scanWithPacks = await p3Exp.ScanAsync(new ExportFilesOptions
+        {
+            SourcePaths = [safeDir], Extensions = [".cs", ".ts", ".js", ".json", ".md"],
+            ExcludedDirectories = [], RespectGitIgnore = false,
+            ActiveExclusionPackIds = ["node-angular", "lock-files"]
+        });
+        Assert(scanWithPacks.ExcludedByPacksCount >= 3 && scanWithPacks.ExcludedByPackCounts.ContainsKey("Node / Angular"),
+            $"22d pack counts tracked (got {scanWithPacks.ExcludedByPacksCount})");
+        Assert(!scanWithPacks.Files.Any(f => f.RelativePath.Equals("package-lock.json", StringComparison.OrdinalIgnoreCase)), "22d lock file excluded");
+
+        // Toggle lock-files OFF -> package-lock.json returns while node_modules stays excluded
+        var scanWithoutLock = await p3Exp.ScanAsync(new ExportFilesOptions
+        {
+            SourcePaths = [safeDir], Extensions = [".cs", ".ts", ".js", ".json", ".md"],
+            ExcludedDirectories = [], RespectGitIgnore = false,
+            ActiveExclusionPackIds = ["node-angular"]
+        });
+        Assert(scanWithoutLock.Files.Any(f => f.RelativePath.Equals("package-lock.json", StringComparison.OrdinalIgnoreCase)), "22d toggling pack OFF restores its files");
+
+        // Manual include overrides active exclusion pack and reports PackOverriddenByManualInclude
+        var safeRootKey = SelectionResolver.NormalizeRootKey(safeDir);
+        var expOverride = await p3Exp.ExportAsync(new ExportFilesOptions
+        {
+            SourcePaths = [safeDir], Extensions = [".cs", ".ts", ".js", ".json", ".md"],
+            ExcludedDirectories = [], RespectGitIgnore = false,
+            ActiveExclusionPackIds = ["lock-files"],
+            SelectionsByRoot = new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase)
+            {
+                [safeRootKey] = new RootSelectionState { Mode = SelectionMode.Exclusion, IncludedRelativePaths = ["package-lock.json"] }
+            },
+            OutputDirectory = Path.Combine(tmpRoot, "p3_out_override"), OutputPrefix = "Ov"
+        });
+        Assert(expOverride.Success && expOverride.PackOverriddenByManualInclude == 1, "22d manual include overrides active pack and reports count");
+
+        // 22e. User packs.json override + corrupt-file .bak fallback
+        var customPacksPath = Path.Combine(tmpRoot, "custom_packs.json");
+        File.WriteAllText(customPacksPath, """[{ "id": "custom-team", "name": "Team Junk", "files": ["*.teamtmp"] }]""");
+        var customPackSvc = new ExclusionPackService(customPacksPath);
+        var mergedPacks = customPackSvc.LoadAllPacks();
+        Assert(mergedPacks.Any(p => p.Id == "custom-team") && mergedPacks.Any(p => p.Id == "dotnet"), "22e user packs.json merges with built-ins");
+
+        File.WriteAllText(customPacksPath, "{ BROKEN JSON !!!");
+        var fallbackPacks = customPackSvc.LoadAllPacks();
+        Assert(fallbackPacks.Count >= 13 && File.Exists(customPacksPath + ".bak") && !string.IsNullOrWhiteSpace(customPackSvc.LastLoadWarning),
+            "22e corrupt packs.json creates .bak and falls back safely");
+
+        // 22f. Project detection suggests Node/Angular + Docker + All Lock Files without silent apply + CLI --packs
+        var detDir = Path.Combine(tmpRoot, "p3_detect");
+        Directory.CreateDirectory(detDir);
+        File.WriteAllText(Path.Combine(detDir, "angular.json"), "{}");
+        File.WriteAllText(Path.Combine(detDir, "Dockerfile"), "FROM scratch");
+        var detected = ExclusionPackService.DetectSuggestedPacks([detDir], builtInPacks);
+        Assert(detected.Any(d => d.PackId == "node-angular") && detected.Any(d => d.PackId == "docker") && detected.Any(d => d.PackId == "lock-files"),
+            "22f detects Angular, Docker, and companion All Lock Files");
+
+        var cliP = CliArguments.Parse([detDir, "--packs", "node-angular,lock-files", "--suggest-packs"]);
+        Assert(cliP.SuggestPacksOnly && cliP.PackIdsOverride.SequenceEqual(["node-angular", "lock-files"]), "22f CLI --packs & --suggest-packs parsed");
+
+        // 22g. Settings v8 -> v9 migration + .pre-v9.bak
+        var v8Path = Path.Combine(tmpRoot, "settings_v8.json");
+        File.WriteAllText(v8Path, """{ "SettingsVersion": 8, "ExportFiles": { "TargetProfileId": "none" } }""");
+        var v8Svc = new SettingsService(v8Path);
+        var mig9 = v8Svc.Load();
+        Assert(File.Exists(v8Path + ".pre-v9.bak") && mig9.SettingsVersion == AppSettings.CurrentVersion && mig9.ExportFiles.ActiveExclusionPackIds is not null,
+            "22g v8->v9 migration + .pre-v9.bak");
+
+        Console.WriteLine("[PASS] 22. Phase 3 Safer Exclusion Packs (safety invariants, root-anchored/marker confirmation, pyvenv.cfg, manual include override, packs.json/.bak, detection, CLI --packs)");
+    }
+
+    Console.WriteLine("\nALL 22 SELF-TEST SUITES PASSED!");
 }
 finally
 {

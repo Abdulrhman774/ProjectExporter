@@ -1,0 +1,180 @@
+[
+  {
+    "id": "node-angular",
+    "name": "Node / Angular",
+    "description": "Node.js, Angular, and frontend build caches/maps. Lock files live in the separate 'All Lock Files' pack.",
+    "suggestOnly": false,
+    "markers": ["package.json", "angular.json", "nx.json"],
+    "alsoSuggestPackIds": ["lock-files"],
+    "directories": ["node_modules", ".angular", ".nx", ".npm", ".yarn", ".pnpm-store", ".parcel-cache", ".next", ".nuxt", ".svelte-kit", ".turbo", "coverage"],
+    "anchoredOnly": ["dist", "build", "out"],
+    "files": ["*.map", "*.min.js", "*.min.css", "*.tsbuildinfo", "npm-debug.log*", "yarn-debug.log*", "yarn-error.log*"],
+    "subpacks": [
+      {
+        "id": "node-angular-tests",
+        "name": "Angular / JS Tests",
+        "description": "Optional sub-pack: exclude unit test specs and snapshots (OFF by default).",
+        "files": ["*.spec.ts", "*.spec.js", "*.test.ts", "*.test.js", "*.test.tsx", "*.spec.tsx", "*.snap"]
+      }
+    ]
+  },
+  {
+    "id": "dotnet",
+    "name": ".NET / C#",
+    "description": ".NET intermediate/build outputs and Visual Studio caches (intentionally omits bare 'packages').",
+    "suggestOnly": false,
+    "markers": ["*.csproj", "*.sln", "*.slnx", "*.fsproj", "Directory.Build.props"],
+    "alsoSuggestPackIds": ["lock-files"],
+    "directories": ["obj", ".vs", "TestResults", "BenchmarkDotNet.Artifacts"],
+    "anchoredOnly": ["bin", "publish", "publish-small"],
+    "files": ["*.user", "*.suo", "*.userosscache", "*.sln.docstates", "*.nupkg", "*.snupkg", "*.pdb", "*.cache", "*.dll", "*.exe"],
+    "subpacks": []
+  },
+  {
+    "id": "python",
+    "name": "Python",
+    "description": "Python bytecode, caches, and virtual environments (venv/env confirmed by marker or pyvenv.cfg).",
+    "suggestOnly": false,
+    "markers": ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile", "pyvenv.cfg"],
+    "alsoSuggestPackIds": ["lock-files"],
+    "directories": ["__pycache__", ".venv", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", ".nox", ".hypothesis", ".ipynb_checkpoints", "*.egg-info", "htmlcov"],
+    "anchoredOnly": ["venv", "env", "build", "dist"],
+    "files": ["*.pyc", "*.pyo", "*.pyd", ".coverage", ".coverage.*"],
+    "subpacks": []
+  },
+  {
+    "id": "docker",
+    "name": "Docker (Conservative)",
+    "description": "Local Docker volume/data folders and logs only — always keeps Dockerfile, docker-compose, and .dockerignore.",
+    "suggestOnly": false,
+    "markers": ["Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"],
+    "alsoSuggestPackIds": [],
+    "directories": [".docker"],
+    "anchoredOnly": ["volumes", "pgdata", "mysql-data", "redis-data", "docker-data", "logs"],
+    "files": ["*.log"],
+    "subpacks": []
+  },
+  {
+    "id": "java",
+    "name": "Java / Gradle / Maven",
+    "description": "Gradle/Maven caches and compiled JVM artifacts (keeps pom.xml and build.gradle).",
+    "suggestOnly": false,
+    "markers": ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"],
+    "alsoSuggestPackIds": [],
+    "directories": [".gradle", ".mvn"],
+    "anchoredOnly": ["target", "build", "out"],
+    "files": ["*.class", "*.jar", "*.war", "*.ear", "hs_err_pid*"],
+    "subpacks": []
+  },
+  {
+    "id": "go",
+    "name": "Go",
+    "description": "Go vendor directory and test binaries (always keeps go.mod and go.sum).",
+    "suggestOnly": false,
+    "markers": ["go.mod"],
+    "alsoSuggestPackIds": [],
+    "directories": ["vendor"],
+    "anchoredOnly": ["bin", "dist"],
+    "files": ["*.test", "*.out", "coverage.out"],
+    "subpacks": []
+  },
+  {
+    "id": "rust",
+    "name": "Rust",
+    "description": "Cargo build target directory and compiled rlib/rmeta artifacts (always keeps Cargo.toml).",
+    "suggestOnly": false,
+    "markers": ["Cargo.toml"],
+    "alsoSuggestPackIds": ["lock-files"],
+    "directories": [],
+    "anchoredOnly": ["target"],
+    "files": ["*.rlib", "*.rmeta"],
+    "subpacks": []
+  },
+  {
+    "id": "php",
+    "name": "PHP / Composer",
+    "description": "Composer vendor directory and PHPUnit caches (always keeps composer.json).",
+    "suggestOnly": false,
+    "markers": ["composer.json"],
+    "alsoSuggestPackIds": ["lock-files"],
+    "directories": ["vendor", ".phpunit.cache"],
+    "anchoredOnly": ["storage/framework/cache", "storage/logs"],
+    "files": [".phpunit.result.cache"],
+    "subpacks": []
+  },
+  {
+    "id": "ide-files",
+    "name": "IDE & Editor Junk",
+    "description": "JetBrains, Eclipse, Vim swap, and Sublime workspace files.",
+    "suggestOnly": false,
+    "markers": [".idea", ".vscode"],
+    "alsoSuggestPackIds": [],
+    "directories": [".idea", ".fleet", ".settings", ".metadata"],
+    "anchoredOnly": [],
+    "files": ["*.iml", "*.swp", "*.swo", "*~", "*.sublime-workspace", ".project", ".classpath"],
+    "subpacks": [
+      {
+        "id": "vscode-settings",
+        "name": "VS Code Settings (.vscode)",
+        "description": "Optional sub-pack: exclude .vscode workspace settings (OFF by default).",
+        "directories": [".vscode"]
+      }
+    ]
+  },
+  {
+    "id": "git-os",
+    "name": "Git & OS Junk",
+    "description": "Git internals and macOS/Windows explorer metadata files.",
+    "suggestOnly": false,
+    "markers": [".git"],
+    "alsoSuggestPackIds": [],
+    "directories": [".git", "__MACOSX"],
+    "anchoredOnly": [],
+    "files": [".DS_Store", "Thumbs.db", "desktop.ini", "._*", "*.lnk"],
+    "subpacks": []
+  },
+  {
+    "id": "assets-media",
+    "name": "Assets & Media",
+    "description": "Binary images, fonts, video, audio, and compressed archives.",
+    "suggestOnly": false,
+    "markers": [],
+    "alsoSuggestPackIds": [],
+    "directories": [],
+    "anchoredOnly": [],
+    "files": ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.ico", "*.tiff", "*.mp4", "*.mov", "*.avi", "*.mkv", "*.mp3", "*.wav", "*.ogg", "*.flac", "*.woff", "*.woff2", "*.ttf", "*.eot", "*.otf", "*.pdf", "*.zip", "*.tar", "*.gz", "*.7z", "*.rar"],
+    "subpacks": [
+      {
+        "id": "assets-svg-vendor",
+        "name": "SVG & Vendor Libs (wwwroot/lib)",
+        "description": "Optional sub-pack: exclude .svg files and wwwroot/lib vendor assets (OFF by default).",
+        "directories": ["wwwroot/lib"],
+        "files": ["*.svg"]
+      }
+    ]
+  },
+  {
+    "id": "lock-files",
+    "name": "All Lock Files",
+    "description": "All package-manager lock files in one dedicated pack (zero overlap with language packs).",
+    "suggestOnly": false,
+    "markers": ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Cargo.lock", "composer.lock", "packages.lock.json"],
+    "alsoSuggestPackIds": [],
+    "directories": [],
+    "anchoredOnly": [],
+    "files": ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock", "packages.lock.json", "poetry.lock", "Pipfile.lock", "uv.lock", "Cargo.lock", "composer.lock", "Gemfile.lock", "flake.lock", "mix.lock"],
+    "subpacks": []
+  },
+  {
+    "id": "generic-build",
+    "name": "Generic Build / Cache / Logs",
+    "description": "Suggest-only pack for generic root-anchored build/temp/log folders (never auto-applied).",
+    "suggestOnly": true,
+    "markers": [],
+    "alsoSuggestPackIds": [],
+    "directories": [".cache", ".temp", ".tmp"],
+    "anchoredOnly": ["tmp", "temp", "logs", "out", "build", "dist"],
+    "files": ["*.log", "*.tmp", "*.bak", "*.orig"],
+    "subpacks": []
+  }
+]
