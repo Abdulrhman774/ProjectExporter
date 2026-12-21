@@ -20,10 +20,41 @@ public sealed class ExclusionPackItemVm : ObservableObject
 {
     public ExclusionPackDefinition Definition { get; }
     public string Id => Definition.Id;
-    public string Name => IsSubpack ? $"↳ {Definition.Name}" : Definition.Name;
-    public string Tooltip => Definition.FormatTooltip();
+    public string LocalizedName
+    {
+        get
+        {
+            var key = $"pack.{Definition.Id}.name";
+            var loc = LocalizationService.Instance.Get(key);
+            return loc == key ? Definition.Name : loc;
+        }
+    }
+    public string Name => IsSubpack ? $"↳ {LocalizedName}" : LocalizedName;
+    public string Tooltip
+    {
+        get
+        {
+            var descKey = $"pack.{Definition.Id}.desc";
+            var locDesc = LocalizationService.Instance.Get(descKey);
+            var effectiveDesc = locDesc == descKey ? Definition.Description : locDesc;
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(effectiveDesc)) parts.Add(effectiveDesc);
+            if (Definition.Directories.Count > 0) parts.Add($"Dirs: {string.Join(", ", Definition.Directories)}");
+            if (Definition.AnchoredOnly.Count > 0) parts.Add($"Root-anchored (marker-confirmed): {string.Join(", ", Definition.AnchoredOnly)}");
+            if (Definition.Files.Count > 0) parts.Add($"Files: {string.Join(", ", Definition.Files)}");
+            if (Definition.Markers.Count > 0) parts.Add($"Detected by: {string.Join(", ", Definition.Markers)}");
+            return string.Join("\n", parts);
+        }
+    }
     public bool IsSubpack { get; }
     public bool IsSuggestOnly => Definition.SuggestOnly;
+
+    public void RefreshLocalizedLabels()
+    {
+        OnPropertyChanged(nameof(LocalizedName));
+        OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(Tooltip));
+    }
 
     private bool _isEnabled;
     public bool IsEnabled
@@ -68,15 +99,16 @@ public sealed class ExportFilesViewModel : ObservableObject
     public Dictionary<string, List<string>> DismissedPackSuggestionsByRoot { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public bool HasActivePackChips => ActivePackTaggedChips.Count > 0;
-    public string ExclusionPacksHeaderSummary
+    public string ExclusionPacksHeaderSummary =>
+        LocalizationService.Instance.Format("banner.packs_expander", ExclusionPacks.Count(p => p.IsEnabled));
+
+    public void RefreshLocalizedStrings()
     {
-        get
-        {
-            int count = ExclusionPacks.Count(p => p.IsEnabled);
-            return count == 0
-                ? "Exclusion Packs (0 active — Respect .gitignore already covers many)"
-                : $"Exclusion Packs ({count} active — Respect .gitignore already covers many)";
-        }
+        foreach (var p in ExclusionPacks) p.RefreshLocalizedLabels();
+        SyncActivePackChips();
+        NotifySelectionChanged();
+        OnPropertyChanged(nameof(ProfileExpanderHeader));
+        OnPropertyChanged(nameof(ExclusionPacksHeaderSummary));
     }
 
     public event Action? ExclusionPacksChanged;
@@ -165,7 +197,9 @@ public sealed class ExportFilesViewModel : ObservableObject
         }
     }
 
-    public string SelectionModeButtonText => ActiveSelectionMode == SelectionMode.ExactList ? "Mode: Exact" : "Mode: Exclusion";
+    public string SelectionModeButtonText => ActiveSelectionMode == SelectionMode.ExactList
+        ? LocalizationService.Instance.Get("banner.selection_mode_exact")
+        : LocalizationService.Instance.Get("banner.selection_mode_exclusion");
 
     public string SelectionBannerText
     {
@@ -181,18 +215,13 @@ public sealed class ExportFilesViewModel : ObservableObject
             if (ActiveSelectionMode == SelectionMode.ExactList)
             {
                 int exactCount = activeStates.Sum(s => s.ExactRelativePaths.Count);
-                return _lastScannedTotalCount > 0
-                    ? $"Selection active: {exactCount} of {_lastScannedTotalCount} files (Exact list mode)"
-                    : $"Selection active: {exactCount} file(s) (Exact list mode)";
+                return LocalizationService.Instance.Format("banner.selection_exact", exactCount);
             }
 
             int excluded = activeStates.Sum(s => s.ExcludedRelativePaths.Count);
-            int included = activeStates.Sum(s => s.IncludedRelativePaths.Count);
             if (_lastScannedTotalCount > 0)
-                return $"Selection active: {_lastSelectedCount} of {_lastScannedTotalCount} files ({excluded} manually excluded)";
-            return included > 0
-                ? $"Selection active: {excluded} manually excluded, {included} manually included"
-                : $"Selection active: {excluded} manually excluded";
+                return LocalizationService.Instance.Format("banner.selection_exclusion", _lastSelectedCount, _lastScannedTotalCount, excluded);
+            return LocalizationService.Instance.Format("banner.selection_exclusion", 0, 0, excluded);
         }
     }
 
@@ -1086,9 +1115,9 @@ public sealed class ExportFilesViewModel : ObservableObject
         }
     }
     public string ProfileExpanderHeader =>
-        SelectedTargetProfile is { IsCustom: false } p
-            ? $"Target Model Profile: {p.Name} (optional preset)"
-            : "Target Model Profile: None / Manual (optional preset)";
+        LocalizationService.Instance.Format(
+            "banner.profile_expander",
+            SelectedTargetProfile is { IsCustom: false } p ? p.Name : "None / Manual");
 
     public bool IsBundledDelivery => DeliveryMode == ExportDeliveryMode.BundledFiles;
     public bool IsRawPackDelivery => DeliveryMode == ExportDeliveryMode.RawPack;
@@ -1737,7 +1766,8 @@ public sealed class ExportFilesViewModel : ObservableObject
         IReadOnlyList<ScannedFileItem>? preselected,
         bool includeFilesInTree,
         out ExportFilesOptions? options,
-        out string? validationError)
+        out string? validationError,
+        OutputLanguage outputLanguage = OutputLanguage.English)
     {
         if (MaxDepthError is not null) { options = null; validationError = $"Max Depth: {MaxDepthError}"; return false; }
         if (MaxFileSizeError is not null) { options = null; validationError = $"Max File Size: {MaxFileSizeError}"; return false; }
@@ -1799,6 +1829,7 @@ public sealed class ExportFilesViewModel : ObservableObject
             InstructionPlacement = InstructionPlacement,
             IncludeEndMarker = IncludeEndMarker,
             IncludeTruncationCheckText = IncludeTruncationCheckText,
+            OutputLanguage = outputLanguage,
             TaskInstructions = TaskInstructions,
             ClaudeAskToQuoteFirst = ClaudeAskToQuoteFirst,
             GeminiFinalConstraints = GeminiFinalConstraints,

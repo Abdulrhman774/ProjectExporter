@@ -121,6 +121,24 @@ public enum TokenEstimatorKind
     CodeAware
 }
 
+public enum UiLanguage
+{
+    English,
+    Arabic
+}
+
+public enum DigitStyle
+{
+    Western,
+    ArabicIndic
+}
+
+public enum OutputLanguage
+{
+    English,
+    Arabic
+}
+
 public sealed class CleanupOptions
 {
     public bool RemoveBlankLines { get; set; }

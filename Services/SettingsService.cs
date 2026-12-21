@@ -181,6 +181,14 @@ public sealed class SettingsService
                 p.ActiveExclusionPackIds ??= [];
         }
 
+        if (s.SettingsVersion < 10)
+        {
+            // Defaults: English UI, Western digits, English output language (preserves 100% golden compatibility)
+            if (!Enum.IsDefined(s.UiLanguage)) s.UiLanguage = UiLanguage.English;
+            if (!Enum.IsDefined(s.DigitStyle)) s.DigitStyle = DigitStyle.Western;
+            if (!Enum.IsDefined(s.OutputLanguage)) s.OutputLanguage = OutputLanguage.English;
+        }
+
         // Prune removed-root selections older than 30 days
         SelectionResolver.PruneStaleRoots(s.ExportFiles.SelectionsByRoot, s.ExportFiles.SourcePaths, maxAgeDays: 30);
 

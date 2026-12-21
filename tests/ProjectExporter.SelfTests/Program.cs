@@ -12,7 +12,7 @@ void Assert(bool cond, string message)
     if (!cond) throw new Exception("ASSERTION FAILED: " + message);
 }
 
-Console.WriteLine("Running ProjectExporter Phase 3 full self-test suite (22 suites + 10 golden baselines)...\n");
+Console.WriteLine("Running ProjectExporter Phase 4a full self-test suite (23 suites + 10 golden baselines)...\n");
 
 string FindRepoRoot()
 {
@@ -1448,7 +1448,8 @@ try
         Directory.CreateDirectory(Path.Combine(safeDir, "static"));
         var protectedFiles = new[]
         {
-            "Dockerfile", "docker-compose.yml", ".dockerignore",
+            "Dockerfile", "docker-compose.yml", ".dockerignore", ".docker/nginx.conf",
+            ".mvn/wrapper/maven-wrapper.properties", "custom.out",
             "go.mod", "go.sum", "Cargo.toml", "package.json", "angular.json", "tsconfig.json",
             "App.csproj", "pyproject.toml", "requirements.txt", "README.md",
             "src/Program.cs", "src/build/Helper.cs", "packages/shared/index.ts", "public/app.ts", "static/main.ts"
@@ -1459,6 +1460,13 @@ try
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllText(full, "// valuable content\n");
         }
+        File.WriteAllText(Path.Combine(safeDir, "app.log"), "plain app log\n");
+        // Verify Docker, Java, Go packs specifically do NOT exclude .docker/nginx.conf, .mvn/wrapper/maven-wrapper.properties, app.log, or custom.out
+        var djgMatcher = new ExclusionPackMatcher(["docker", "java", "go"], builtInPacks);
+        Assert(djgMatcher.MatchFile(safeDir, Path.Combine(safeDir, ".docker", "nginx.conf")) is null, "22b docker keeps .docker/nginx.conf");
+        Assert(djgMatcher.MatchFile(safeDir, Path.Combine(safeDir, "app.log")) is null, "22b docker keeps plain app.log");
+        Assert(djgMatcher.MatchFile(safeDir, Path.Combine(safeDir, ".mvn", "wrapper", "maven-wrapper.properties")) is null, "22b java keeps .mvn/wrapper");
+        Assert(djgMatcher.MatchFile(safeDir, Path.Combine(safeDir, "custom.out")) is null, "22b go keeps non-coverage .out");
         // Add real junk that SHOULD be excluded when packs are active
         Directory.CreateDirectory(Path.Combine(safeDir, "node_modules", "pkg"));
         File.WriteAllText(Path.Combine(safeDir, "node_modules", "pkg", "index.js"), "module.exports = {};\n");
@@ -1558,13 +1566,133 @@ try
         File.WriteAllText(v8Path, """{ "SettingsVersion": 8, "ExportFiles": { "TargetProfileId": "none" } }""");
         var v8Svc = new SettingsService(v8Path);
         var mig9 = v8Svc.Load();
-        Assert(File.Exists(v8Path + ".pre-v9.bak") && mig9.SettingsVersion == AppSettings.CurrentVersion && mig9.ExportFiles.ActiveExclusionPackIds is not null,
-            "22g v8->v9 migration + .pre-v9.bak");
+        Assert(File.Exists(v8Path + $".pre-v{AppSettings.CurrentVersion}.bak") && mig9.SettingsVersion == AppSettings.CurrentVersion && mig9.ExportFiles.ActiveExclusionPackIds is not null,
+            $"22g v8->v{AppSettings.CurrentVersion} migration + .pre-v{AppSettings.CurrentVersion}.bak");
 
         Console.WriteLine("[PASS] 22. Phase 3 Safer Exclusion Packs (safety invariants, root-anchored/marker confirmation, pyvenv.cfg, manual include override, packs.json/.bak, detection, CLI --packs)");
     }
 
-    Console.WriteLine("\nALL 22 SELF-TEST SUITES PASSED!");
+    // ==================== SUITE 23: PHASE 4a ARABIC/RTL LOCALIZATION ====================
+    {
+        var loc = new LocalizationService(Path.Combine(tmpRoot, "empty_locales"));
+
+        // 23a. Key parity en.json / ar.json: no missing, extra, or empty keys; matching placeholders
+        var en = loc.EnglishStrings;
+        var ar = loc.ArabicStrings;
+        Assert(en.Count >= 180, $"23a en.json loaded ({en.Count} keys)");
+        var missingInAr = en.Keys.Where(k => !ar.ContainsKey(k)).ToList();
+        var extraInAr = ar.Keys.Where(k => !en.ContainsKey(k)).ToList();
+        Assert(missingInAr.Count == 0, $"23a missing keys in ar.json: {string.Join(", ", missingInAr)}");
+        Assert(extraInAr.Count == 0, $"23a extra keys in ar.json: {string.Join(", ", extraInAr)}");
+
+        foreach (var (k, enVal) in en)
+        {
+            var arVal = ar[k];
+            Assert(!string.IsNullOrWhiteSpace(enVal), $"23a empty en value for {k}");
+            Assert(!string.IsNullOrWhiteSpace(arVal), $"23a empty ar value for {k}");
+            var enPh = LocalizationService.ExtractPlaceholders(enVal);
+            var arPh = LocalizationService.ExtractPlaceholders(arVal);
+            Assert(enPh.SetEquals(arPh), $"23a placeholder mismatch for '{k}': en=[{string.Join(",", enPh)}] vs ar=[{string.Join(",", arPh)}]");
+        }
+
+        // 23b. Arabic CLDR plural rules (zero/one/two/few/many/other)
+        Assert(LocalizationService.GetPluralCategory(0, UiLanguage.Arabic) == "zero", "23b plural 0");
+        Assert(LocalizationService.GetPluralCategory(1, UiLanguage.Arabic) == "one", "23b plural 1");
+        Assert(LocalizationService.GetPluralCategory(2, UiLanguage.Arabic) == "two", "23b plural 2");
+        Assert(LocalizationService.GetPluralCategory(3, UiLanguage.Arabic) == "few", "23b plural 3");
+        Assert(LocalizationService.GetPluralCategory(10, UiLanguage.Arabic) == "few", "23b plural 10");
+        Assert(LocalizationService.GetPluralCategory(11, UiLanguage.Arabic) == "many", "23b plural 11");
+        Assert(LocalizationService.GetPluralCategory(99, UiLanguage.Arabic) == "many", "23b plural 99");
+        Assert(LocalizationService.GetPluralCategory(100, UiLanguage.Arabic) == "other", "23b plural 100");
+        Assert(loc.FormatPlural("plural.files", 2, UiLanguage.Arabic) == "ملفان", "23b Arabic dual 'ملفان'");
+        Assert(loc.FormatPlural("plural.chats", 5, UiLanguage.Arabic).Contains("محادثات"), "23b Arabic few '5 محادثات'");
+
+        // 23c. User override file load + corrupt JSON .bak fallback
+        var userLocDir = Path.Combine(tmpRoot, "user_locales");
+        Directory.CreateDirectory(userLocDir);
+        File.WriteAllText(Path.Combine(userLocDir, "ar.json"), """{ "app.title": "عنوان مخصص" }""", Encoding.UTF8);
+        var overrideLoc = new LocalizationService(userLocDir);
+        overrideLoc.CurrentLanguage = UiLanguage.Arabic;
+        Assert(overrideLoc["app.title"] == "عنوان مخصص" && overrideLoc["nav.settings"] == "الإعدادات", "23c user override merges per key");
+
+        File.WriteAllText(Path.Combine(userLocDir, "ar.json"), "{ BROKEN LOCALE !!!");
+        overrideLoc.ReloadLocales();
+        Assert(File.Exists(Path.Combine(userLocDir, "ar.json.bak")) && !string.IsNullOrWhiteSpace(overrideLoc.LastLoadWarning), "23c corrupt ar.json creates .bak and warns");
+        Assert(overrideLoc["app.title"] == "مُصدِّر المشاريع", "23c corrupt ar.json falls back to bundled Arabic");
+
+        // 23d. Unicode LTR isolates + DigitStyle (UI only, never file content) + Pseudo-localization
+        Assert(overrideLoc.IsolateLtr("src/app.ts") == "\u2066src/app.ts\u2069", "23d LRI/PDI isolate in RTL");
+        overrideLoc.DigitStyle = DigitStyle.ArabicIndic;
+        Assert(LocalizationService.FormatDigits("123", DigitStyle.ArabicIndic) == "١٢٣", "23d Arabic-Indic digit conversion");
+        overrideLoc.PseudoLocalizationMode = true;
+        var pseudo = overrideLoc["nav.settings"];
+        Assert(pseudo.StartsWith('[') && pseudo.EndsWith(']') && pseudo.Length >= 14, "23d pseudo-localization expands string inside brackets");
+        overrideLoc.PseudoLocalizationMode = false;
+
+        // 23e. OutputLanguage independence (UI=Arabic + Output=English stays English; Output=Arabic emits Arabic markers)
+        var p4Sample = Path.Combine(tmpRoot, "p4_out_lang");
+        Directory.CreateDirectory(p4Sample);
+        File.WriteAllText(Path.Combine(p4Sample, "App.cs"), "public class App { int x = 12345; }\n");
+        var exp4 = new FileExporterService();
+        LocalizationService.Instance.CurrentLanguage = UiLanguage.Arabic;
+        LocalizationService.Instance.DigitStyle = DigitStyle.ArabicIndic;
+        try
+        {
+            var enOut = await exp4.ExportAsync(new ExportFilesOptions
+            {
+                SourcePaths = [p4Sample], Extensions = [".cs"], RespectGitIgnore = false,
+                OutputLanguage = OutputLanguage.English, IncludeFileOfMHeader = true, IncludeEndMarker = true,
+                OutputDirectory = Path.Combine(tmpRoot, "p4_en"), OutputPrefix = "Out"
+            });
+            var enText = File.ReadAllText(enOut.CreatedFiles[0].FilePath);
+            Assert(enText.Contains("File 1 of 1") && enText.Contains("END OF EXPORT FILE 1 of 1") && enText.Contains("12345"),
+                "23e UI=Arabic + Output=English emits standard English markers and never mutates code digits");
+
+            var arOut = await exp4.ExportAsync(new ExportFilesOptions
+            {
+                SourcePaths = [p4Sample], Extensions = [".cs"], RespectGitIgnore = false,
+                OutputLanguage = OutputLanguage.Arabic, IncludeFileOfMHeader = true, IncludeEndMarker = true, IncludeTruncationCheckText = true,
+                OutputDirectory = Path.Combine(tmpRoot, "p4_ar"), OutputPrefix = "Out"
+            });
+            var arText = File.ReadAllText(arOut.CreatedFiles[0].FilePath);
+            Assert(arText.Contains("ملف 1 من 1") && arText.Contains("نهاية التصدير ملف 1 من 1") && arText.Contains("12345"),
+                "23e Output=Arabic emits Arabic File/END markers while keeping source code digits Western");
+        }
+        finally
+        {
+            LocalizationService.Instance.CurrentLanguage = UiLanguage.English;
+            LocalizationService.Instance.DigitStyle = DigitStyle.Western;
+        }
+
+        // 23f. CalibrationService understands BOTH English & Arabic markers + Arabic-Indic digits
+        var arCalibReal = CalibrationService.ParseRealExportReply(
+            "نهاية التصدير ملف ١ من ٢؛ آخر مسار: App.cs؛ آخر سطر: ٤٥٠",
+            [], 500, 20_000, 5_000, ProfileReadingMode.InlineContext);
+        Assert(arCalibReal.Success && arCalibReal.Record?.MeasuredLines == 450, "23f CalibrationService parses Arabic END marker + Arabic-Indic digits");
+
+        var arCalibTest = CalibrationService.ParseReadingTestReply(
+            "علامة-0100\nعلامة-0200\nعلامة-٠٣٠٠", 500, 35_000, 8_750, ProfileReadingMode.InlineContext);
+        Assert(arCalibTest.Success && arCalibTest.Record?.MeasuredLines == 300 && !arCalibTest.Record.HasGaps,
+            "23f CalibrationService parses Arabic Reading Test markers (علامة-####)");
+
+        // 23g. Settings v9 -> v10 migration + .pre-v10.bak
+        var v9Path = Path.Combine(tmpRoot, "settings_v9.json");
+        File.WriteAllText(v9Path, """{ "SettingsVersion": 9, "ExportFiles": { "TargetProfileId": "none" } }""");
+        var v9Svc = new SettingsService(v9Path);
+        var mig10 = v9Svc.Load();
+        Assert(File.Exists(v9Path + ".pre-v10.bak") && mig10.SettingsVersion == AppSettings.CurrentVersion &&
+               mig10.UiLanguage == UiLanguage.English && mig10.DigitStyle == DigitStyle.Western && mig10.OutputLanguage == OutputLanguage.English,
+            "23g v9->v10 migration + .pre-v10.bak");
+
+        // 23h. Hardcoded-literal check on 4a-localized Settings & ActionBar sections of MainWindow.xaml
+        var mwXaml = File.ReadAllText(Path.Combine(repoRoot, "MainWindow.xaml"));
+        Assert(mwXaml.Contains("{loc:T settings.language_card}") && mwXaml.Contains("{loc:T nav.export_files}") && mwXaml.Contains("{loc:T btn.run_shortcut}"),
+            "23h MainWindow.xaml uses {loc:T ...} markup extension for 4a localized sections");
+
+        Console.WriteLine("[PASS] 23. Phase 4a Localization (en/ar key parity + placeholders, Arabic CLDR plurals, user override/.bak, LRI/PDI, DigitStyle, OutputLanguage, Arabic Calibration, v10 migration)");
+    }
+
+    Console.WriteLine("\nALL 23 SELF-TEST SUITES PASSED!");
 }
 finally
 {

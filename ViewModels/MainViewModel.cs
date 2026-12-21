@@ -213,6 +213,60 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void ApplyCurrentTypography() =>
         ThemeService.ApplyTypography(SelectedTextSize, UiFontFamily, MonoFontFamily, MonoFontSize);
 
+    // ==================== LANGUAGE, OUTPUT LANGUAGE & DIGIT STYLE (PHASE 4a) ====================
+    public IReadOnlyList<UiLanguage> UiLanguages { get; } = [UiLanguage.English, UiLanguage.Arabic];
+    public IReadOnlyList<OutputLanguage> OutputLanguages { get; } = [OutputLanguage.English, OutputLanguage.Arabic];
+    public IReadOnlyList<DigitStyle> DigitStyles { get; } = [DigitStyle.Western, DigitStyle.ArabicIndic];
+
+    private UiLanguage _selectedUiLanguage = UiLanguage.English;
+    public UiLanguage SelectedUiLanguage
+    {
+        get => _selectedUiLanguage;
+        set
+        {
+            if (SetProperty(ref _selectedUiLanguage, value))
+            {
+                LocalizationService.Instance.CurrentLanguage = value;
+                ApplyFlowDirectionToAllWindows();
+                FilesVm.RefreshLocalizedStrings();
+                RefreshPackSuggestions();
+                RefreshProfileAnalysis();
+                OnPropertyChanged(nameof(UiScaleLabel));
+            }
+        }
+    }
+
+    private OutputLanguage _selectedOutputLanguage = OutputLanguage.English;
+    public OutputLanguage SelectedOutputLanguage
+    {
+        get => _selectedOutputLanguage;
+        set => SetProperty(ref _selectedOutputLanguage, value);
+    }
+
+    private DigitStyle _selectedDigitStyle = DigitStyle.Western;
+    public DigitStyle SelectedDigitStyle
+    {
+        get => _selectedDigitStyle;
+        set
+        {
+            if (SetProperty(ref _selectedDigitStyle, value))
+            {
+                LocalizationService.Instance.DigitStyle = value;
+                FilesVm.RefreshLocalizedStrings();
+                OnPropertyChanged(nameof(UiScaleLabel));
+            }
+        }
+    }
+
+    public static void ApplyFlowDirectionToAllWindows()
+    {
+        var app = Application.Current;
+        if (app is null) return;
+        var dir = LocalizationService.Instance.IsRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        foreach (Window win in app.Windows)
+            win.FlowDirection = dir;
+    }
+
     // ==================== GLOBAL SETTINGS ====================
 
     private string _defaultOutputDirectory = Defaults.GetDefaultExportFilesDirectory();
@@ -430,6 +484,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand RegisterExplorerCommand { get; }
     public RelayCommand UnregisterExplorerCommand { get; }
     public RelayCommand OpenLogFolderCommand { get; }
+    public RelayCommand OpenLocalesFolderCommand { get; }
     public RelayCommand ResetAllSettingsCommand { get; }
 
     public MainViewModel()
@@ -573,6 +628,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RegisterExplorerCommand = new RelayCommand(RegisterExplorerMenu);
         UnregisterExplorerCommand = new RelayCommand(UnregisterExplorerMenu);
         OpenLogFolderCommand = new RelayCommand(OpenLogFolder);
+        OpenLocalesFolderCommand = new RelayCommand(OpenLocalesFolder);
         ResetAllSettingsCommand = new RelayCommand(ResetAllSettings, () => !IsRunning);
     }
 
@@ -592,6 +648,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         var settings = _settingsService.Load();
+
+        _selectedUiLanguage = settings.UiLanguage;
+        _selectedDigitStyle = settings.DigitStyle;
+        _selectedOutputLanguage = settings.OutputLanguage;
+        LocalizationService.Instance.DigitStyle = _selectedDigitStyle;
+        LocalizationService.Instance.CurrentLanguage = _selectedUiLanguage;
+        if (!string.IsNullOrWhiteSpace(LocalizationService.Instance.LastLoadWarning))
+        {
+            AddLog(LogLevel.Warning, LocalizationService.Instance.LastLoadWarning);
+            ShowBanner(LocalizationService.Instance.LastLoadWarning, isError: false);
+        }
+        ApplyFlowDirectionToAllWindows();
+        OnPropertyChanged(nameof(SelectedUiLanguage));
+        OnPropertyChanged(nameof(SelectedDigitStyle));
+        OnPropertyChanged(nameof(SelectedOutputLanguage));
 
         _customAccentHex = settings.CustomAccentHex;
         if (!string.IsNullOrWhiteSpace(_customAccentHex)) CustomAccentInput = _customAccentHex;
@@ -642,6 +713,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var settings = new AppSettings
         {
             SettingsVersion = AppSettings.CurrentVersion,
+            UiLanguage = SelectedUiLanguage,
+            DigitStyle = SelectedDigitStyle,
+            OutputLanguage = SelectedOutputLanguage,
             Theme = SelectedTheme,
             CustomAccentHex = CustomAccentHex,
             TextSize = SelectedTextSize,
@@ -971,16 +1045,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         string msg;
         if (group.GroupNumber < group.TotalGroups)
         {
-            msg = $"This is part {group.GroupNumber} of {group.TotalGroups} ({group.FilePaths.Count} file(s): {group.FilesListDisplay}). Please receive these files and do NOT start the task yet — wait until all {group.TotalGroups} parts are uploaded.";
+            msg = LocalizationService.Instance.FormatForOutput("out.batch_part", SelectedOutputLanguage, group.GroupNumber, group.TotalGroups, group.FilePaths.Count, group.FilesListDisplay);
         }
         else
         {
             var task = string.IsNullOrWhiteSpace(FilesVm.TaskInstructions)
-                ? "Please proceed with analyzing all uploaded parts."
+                ? (SelectedOutputLanguage == OutputLanguage.Arabic ? "يرجى المتابعة بتحليل جميع الأجزاء المرفوعة." : "Please proceed with analyzing all uploaded parts.")
                 : FilesVm.TaskInstructions.Trim();
-            if (FilesVm.IncludeTruncationCheckText && !task.Contains("END OF EXPORT", StringComparison.OrdinalIgnoreCase))
-                task = $"{FileExporterService.TruncationCheckSentence}\n\n{task}";
-            msg = $"This is the final part ({group.GroupNumber} of {group.TotalGroups}: {group.FilesListDisplay}). All files are now uploaded.\n\nTask:\n{task}";
+            if (FilesVm.IncludeTruncationCheckText && !task.Contains("END OF EXPORT", StringComparison.OrdinalIgnoreCase) && !task.Contains("نهاية التصدير", StringComparison.Ordinal))
+            {
+                var check = LocalizationService.Instance.GetForOutputLanguage("out.truncation_check", SelectedOutputLanguage);
+                task = $"{check}\n\n{task}";
+            }
+            msg = LocalizationService.Instance.FormatForOutput("out.batch_final", SelectedOutputLanguage, group.GroupNumber, group.TotalGroups, group.FilesListDisplay, task);
         }
         try
         {
@@ -1232,8 +1309,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         else
         {
-            var names = string.Join(", ", filtered.Select(s => s.PackName).Distinct(StringComparer.OrdinalIgnoreCase));
-            PackSuggestionsBannerText = $"Detected: {names}. Apply suggested exclusion packs?";
+            var names = string.Join(", ", filtered.Select(s =>
+            {
+                var k = $"pack.{s.PackId}.name";
+                var loc = LocalizationService.Instance.Get(k);
+                return LocalizationService.Instance.IsolateLtr(loc == k ? s.PackName : loc);
+            }).Distinct(StringComparer.OrdinalIgnoreCase));
+            PackSuggestionsBannerText = LocalizationService.Instance.Format("banner.packs_detected", names);
         }
         RelayCommand.RaiseCanExecuteChanged();
     }
@@ -1864,7 +1946,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private async Task RunExportFilesAsync(IReadOnlyList<ScannedFileItem>? preselected)
     {
-        if (!FilesVm.TryBuildOptions(MaxParallelism, TokenEstimator, preselected, StructureVm.IncludeFiles, out var options, out var err) || options is null)
+        if (!FilesVm.TryBuildOptions(MaxParallelism, TokenEstimator, preselected, StructureVm.IncludeFiles, out var options, out var err, SelectedOutputLanguage) || options is null)
         {
             ShowBanner(err ?? "Invalid settings.", isError: true);
             return;
@@ -2071,7 +2153,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private async Task RunExportAllAsync(IReadOnlyList<ScannedFileItem>? preselected)
     {
-        if (!FilesVm.TryBuildOptions(MaxParallelism, TokenEstimator, preselected, StructureVm.IncludeFiles, out var filesOpt, out var err) || filesOpt is null)
+        if (!FilesVm.TryBuildOptions(MaxParallelism, TokenEstimator, preselected, StructureVm.IncludeFiles, out var filesOpt, out var err, SelectedOutputLanguage) || filesOpt is null)
         {
             ShowBanner(err ?? "Invalid settings.", isError: true);
             return;
@@ -2157,34 +2239,35 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SummaryMetrics.Clear();
         CreatedOutputs.Clear();
 
-        SummaryMetrics.Add(new SummaryMetric("Files Exported", result.FilesExported.ToString("N0")));
-        SummaryMetrics.Add(new SummaryMetric("Output Files", result.CreatedFiles.Count.ToString()));
-        SummaryMetrics.Add(new SummaryMetric("Est. Tokens", $"~{result.TotalTokens:N0}"));
-        if (result.Overhead is not null) SummaryMetrics.Add(new SummaryMetric("Wrapper Overhead", $"{result.Overhead.OverheadPercent:0.0}%"));
-        if (result.TokensSaved > 0) SummaryMetrics.Add(new SummaryMetric("Tokens Saved", $"{result.TokensSaved:N0}"));
-        SummaryMetrics.Add(new SummaryMetric("Source Size", $"{result.TotalSourceMb:0.##} MB"));
-        SummaryMetrics.Add(new SummaryMetric("Skipped (.gitignore)", result.SkippedGitIgnore.ToString()));
+        var loc = LocalizationService.Instance;
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.files_exported"], loc.FormatDigitsOrPlain(result.FilesExported.ToString("N0"))));
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.output_files"], loc.FormatDigitsOrPlain(result.CreatedFiles.Count.ToString())));
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.est_tokens"], loc.FormatDigitsOrPlain($"~{result.TotalTokens:N0}")));
+        if (result.Overhead is not null) SummaryMetrics.Add(new SummaryMetric(loc["summary.wrapper_overhead"], loc.FormatDigitsOrPlain($"{result.Overhead.OverheadPercent:0.0}%")));
+        if (result.TokensSaved > 0) SummaryMetrics.Add(new SummaryMetric(loc["summary.tokens_saved"], loc.FormatDigitsOrPlain($"{result.TokensSaved:N0}")));
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.source_size"], loc.FormatDigitsOrPlain($"{result.TotalSourceMb:0.##} MB")));
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.skipped_gitignore"], loc.FormatDigitsOrPlain(result.SkippedGitIgnore.ToString())));
         if (result.ExcludedByPacksCount > 0)
         {
             var packDetail = string.Join(", ", result.ExcludedByPackCounts.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key}: {kv.Value}"));
-            SummaryMetrics.Add(new SummaryMetric("Excluded by Packs", $"{result.ExcludedByPacksCount:N0} ({packDetail})"));
+            SummaryMetrics.Add(new SummaryMetric(loc["summary.excluded_packs"], loc.FormatDigitsOrPlain($"{result.ExcludedByPacksCount:N0} ({packDetail})")));
         }
         if (result.PackOverriddenByManualInclude > 0)
-            SummaryMetrics.Add(new SummaryMetric("Manual Override (Packs)", result.PackOverriddenByManualInclude.ToString()));
-        SummaryMetrics.Add(new SummaryMetric("Skipped (binary)", result.SkippedBinary.ToString()));
-        SummaryMetrics.Add(new SummaryMetric("Skipped (large)", result.SkippedLarge.ToString()));
-        SummaryMetrics.Add(new SummaryMetric("Skipped (secrets)", result.SkippedSecrets.ToString()));
-        if (result.SkippedInstructionFiles > 0) SummaryMetrics.Add(new SummaryMetric("Skipped (instr)", result.SkippedInstructionFiles.ToString()));
-        if (result.SkippedMinified > 0) SummaryMetrics.Add(new SummaryMetric("Skipped (minified)", result.SkippedMinified.ToString()));
-        if (result.SkippedDuplicates > 0) SummaryMetrics.Add(new SummaryMetric("Skipped (dupes)", result.SkippedDuplicates.ToString()));
+            SummaryMetrics.Add(new SummaryMetric(loc["summary.manual_override_packs"], loc.FormatDigitsOrPlain(result.PackOverriddenByManualInclude.ToString())));
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.skipped_binary"], loc.FormatDigitsOrPlain(result.SkippedBinary.ToString())));
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.skipped_large"], loc.FormatDigitsOrPlain(result.SkippedLarge.ToString())));
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.skipped_secrets"], loc.FormatDigitsOrPlain(result.SkippedSecrets.ToString())));
+        if (result.SkippedInstructionFiles > 0) SummaryMetrics.Add(new SummaryMetric("Skipped (instr)", loc.FormatDigitsOrPlain(result.SkippedInstructionFiles.ToString())));
+        if (result.SkippedMinified > 0) SummaryMetrics.Add(new SummaryMetric("Skipped (minified)", loc.FormatDigitsOrPlain(result.SkippedMinified.ToString())));
+        if (result.SkippedDuplicates > 0) SummaryMetrics.Add(new SummaryMetric("Skipped (dupes)", loc.FormatDigitsOrPlain(result.SkippedDuplicates.ToString())));
         if (result.HasActiveSelection || result.ManualExclusionsApplied > 0 || result.NewFilesIncluded > 0 || result.MissingFilesCount > 0)
         {
-            SummaryMetrics.Add(new SummaryMetric("Manual Exclusions", result.ManualExclusionsApplied.ToString()));
-            SummaryMetrics.Add(new SummaryMetric("New Files Included", result.NewFilesIncluded.ToString()));
-            SummaryMetrics.Add(new SummaryMetric("Missing Files", result.MissingFilesCount.ToString()));
+            SummaryMetrics.Add(new SummaryMetric(loc["summary.manual_exclusions"], loc.FormatDigitsOrPlain(result.ManualExclusionsApplied.ToString())));
+            SummaryMetrics.Add(new SummaryMetric(loc["summary.new_files"], loc.FormatDigitsOrPlain(result.NewFilesIncluded.ToString())));
+            SummaryMetrics.Add(new SummaryMetric(loc["summary.missing_files"], loc.FormatDigitsOrPlain(result.MissingFilesCount.ToString())));
         }
-        SummaryMetrics.Add(new SummaryMetric("Access Denied", result.AccessDenied.ToString()));
-        SummaryMetrics.Add(new SummaryMetric("Read Errors", result.ReadErrors.ToString()));
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.access_denied"], loc.FormatDigitsOrPlain(result.AccessDenied.ToString())));
+        SummaryMetrics.Add(new SummaryMetric(loc["summary.read_errors"], loc.FormatDigitsOrPlain(result.ReadErrors.ToString())));
 
         foreach (var cf in result.CreatedFiles) CreatedOutputs.Add(cf);
         HasSummary = true;
@@ -2520,6 +2603,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             StatusText = "Cancelling...";
             AddLog(LogLevel.Warning, "Cancellation requested...");
         }
+    }
+
+    private void OpenLocalesFolder()
+    {
+        try
+        {
+            var dir = LocalizationService.Instance.UserLocalesDirectory;
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex) { AddLog(LogLevel.Error, $"Failed to open locales folder: {ex.Message}"); }
     }
 
     private void AddLog(LogLevel level, string message)

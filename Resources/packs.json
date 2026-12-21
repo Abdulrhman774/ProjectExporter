@@ -45,23 +45,23 @@
   {
     "id": "docker",
     "name": "Docker (Conservative)",
-    "description": "Local Docker volume/data folders and logs only — always keeps Dockerfile, docker-compose, and .dockerignore.",
+    "description": "Local Docker volume/data folders and logs only — always keeps Dockerfile, docker-compose, .dockerignore, and .docker/ configs.",
     "suggestOnly": false,
     "markers": ["Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"],
     "alsoSuggestPackIds": [],
-    "directories": [".docker"],
+    "directories": [],
     "anchoredOnly": ["volumes", "pgdata", "mysql-data", "redis-data", "docker-data", "logs"],
-    "files": ["*.log"],
+    "files": [],
     "subpacks": []
   },
   {
     "id": "java",
     "name": "Java / Gradle / Maven",
-    "description": "Gradle/Maven caches and compiled JVM artifacts (keeps pom.xml and build.gradle).",
+    "description": "Gradle cache and compiled JVM artifacts (keeps pom.xml, build.gradle, and .mvn/ wrapper).",
     "suggestOnly": false,
     "markers": ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"],
     "alsoSuggestPackIds": [],
-    "directories": [".gradle", ".mvn"],
+    "directories": [".gradle"],
     "anchoredOnly": ["target", "build", "out"],
     "files": ["*.class", "*.jar", "*.war", "*.ear", "hs_err_pid*"],
     "subpacks": []
@@ -75,7 +75,7 @@
     "alsoSuggestPackIds": [],
     "directories": ["vendor"],
     "anchoredOnly": ["bin", "dist"],
-    "files": ["*.test", "*.out", "coverage.out"],
+    "files": ["*.test", "coverage.out"],
     "subpacks": []
   },
   {

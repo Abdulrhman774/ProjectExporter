@@ -28,6 +28,7 @@
     <Compile Include="..\..\Services\ExportConflictChecker.cs" Link="Services\ExportConflictChecker.cs" />
     <Compile Include="..\..\Services\SelectionResolver.cs" Link="Services\SelectionResolver.cs" />
     <Compile Include="..\..\Services\ExclusionPackService.cs" Link="Services\ExclusionPackService.cs" />
+    <Compile Include="..\..\Services\LocalizationService.cs" Link="Services\LocalizationService.cs" />
     <Compile Include="..\..\Services\CalibrationService.cs" Link="Services\CalibrationService.cs" />
     <Compile Include="..\..\Services\ChipListHelper.cs" Link="Services\ChipListHelper.cs" />
     <Compile Include="..\..\Services\GlobMatcher.cs" Link="Services\GlobMatcher.cs" />
@@ -45,5 +46,7 @@
     <Compile Include="..\..\Services\ExportAllService.cs" Link="Services\ExportAllService.cs" />
     <Compile Include="..\..\Services\CliRunner.cs" Link="Services\CliRunner.cs" />
     <EmbeddedResource Include="..\..\Resources\packs.json" Link="Resources\packs.json" />
+    <EmbeddedResource Include="..\..\locales\en.json" Link="locales\en.json" />
+    <EmbeddedResource Include="..\..\locales\ar.json" Link="locales\ar.json" />
   </ItemGroup>
 </Project>

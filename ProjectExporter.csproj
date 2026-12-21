@@ -36,6 +36,8 @@
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <EmbeddedResource Include="Resources\packs.json" />
+    <EmbeddedResource Include="locales\en.json" />
+    <EmbeddedResource Include="locales\ar.json" />
   </ItemGroup>
 
 </Project>

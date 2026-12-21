@@ -173,7 +173,7 @@ public partial class MainWindow : Window
 
     private void AddModel_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new PresetNameDialog("My Model", "Add Custom Model Profile") { Owner = this };
+        var dialog = new PresetNameDialog("My Model", "Add Custom Model Profile") { Owner = this, FlowDirection = FlowDirection };
         if (dialog.ShowDialog() == true)
             _vm.AddCustomModel(dialog.PresetName);
     }
@@ -181,7 +181,7 @@ public partial class MainWindow : Window
     private void RenameModel_Click(object sender, RoutedEventArgs e)
     {
         if (_vm.FilesVm.SelectedTargetProfile is null) return;
-        var dialog = new PresetNameDialog(_vm.FilesVm.SelectedTargetProfile.Name, "Rename Model Profile") { Owner = this };
+        var dialog = new PresetNameDialog(_vm.FilesVm.SelectedTargetProfile.Name, "Rename Model Profile") { Owner = this, FlowDirection = FlowDirection };
         if (dialog.ShowDialog() == true)
             _vm.RenameSelectedModel(dialog.PresetName);
     }
@@ -200,7 +200,8 @@ public partial class MainWindow : Window
             _vm.LastExportTokens,
             _vm.FilesVm.OutputDirectory)
         {
-            Owner = this
+            Owner = this,
+            FlowDirection = FlowDirection
         };
         if (dialog.ShowDialog() == true && dialog.AppliedRecord is not null)
             _vm.ApplyCalibrationResult(dialog.AppliedRecord, dialog.ApplySafeFactor);
@@ -253,7 +254,8 @@ public partial class MainWindow : Window
                     _vm.StructureVm.ExcludedFiles.Add(glob);
             })
         {
-            Owner = this
+            Owner = this,
+            FlowDirection = FlowDirection
         };
 
         if (picker.ShowDialog() == true)
@@ -264,7 +266,7 @@ public partial class MainWindow : Window
 
     private void About_Click(object sender, RoutedEventArgs e)
     {
-        var about = new AboutWindow { Owner = this };
+        var about = new AboutWindow { Owner = this, FlowDirection = FlowDirection };
         about.ShowDialog();
     }
 

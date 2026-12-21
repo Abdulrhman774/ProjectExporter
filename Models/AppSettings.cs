@@ -172,9 +172,12 @@ public sealed class ExportStructureSettings
 
 public sealed class AppSettings
 {
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
 
     public int SettingsVersion { get; set; } = CurrentVersion;
+    public UiLanguage UiLanguage { get; set; } = UiLanguage.English;
+    public DigitStyle DigitStyle { get; set; } = DigitStyle.Western;
+    public OutputLanguage OutputLanguage { get; set; } = OutputLanguage.English;
     public ThemeMode Theme { get; set; } = ThemeMode.System;
     public string? CustomAccentHex { get; set; }
     public TextSizePreset TextSize { get; set; } = TextSizePreset.Medium;

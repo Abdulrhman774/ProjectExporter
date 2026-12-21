@@ -270,6 +270,7 @@ public static class CliRunner
             InstructionPlacement = fs.InstructionPlacement,
             IncludeEndMarker = fs.IncludeEndMarker,
             IncludeTruncationCheckText = fs.IncludeTruncationCheckText,
+            OutputLanguage = settings.OutputLanguage,
             TaskInstructions = fs.TaskInstructions,
             ClaudeAskToQuoteFirst = fs.ClaudeAskToQuoteFirst,
             GeminiFinalConstraints = fs.GeminiFinalConstraints,

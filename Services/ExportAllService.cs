@@ -115,6 +115,7 @@ public sealed class ExportAllService
             InstructionPlacement = filesOpt.InstructionPlacement,
             IncludeEndMarker = filesOpt.IncludeEndMarker,
             IncludeTruncationCheckText = filesOpt.IncludeTruncationCheckText,
+            OutputLanguage = filesOpt.OutputLanguage,
             TaskInstructions = filesOpt.TaskInstructions,
             ClaudeAskToQuoteFirst = filesOpt.ClaudeAskToQuoteFirst,
             GeminiFinalConstraints = filesOpt.GeminiFinalConstraints,

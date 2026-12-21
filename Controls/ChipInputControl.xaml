@@ -1,6 +1,7 @@
 <UserControl x:Class="ProjectExporter.Controls.ChipInputControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="LeftToRight"
              x:Name="Root">
     <Border Background="{DynamicResource ControlBackgroundBrush}"
             BorderBrush="{DynamicResource BorderBrush}"

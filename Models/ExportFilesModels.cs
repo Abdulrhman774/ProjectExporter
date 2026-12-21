@@ -60,6 +60,7 @@ public sealed class ExportFilesOptions
     public InstructionPlacement InstructionPlacement { get; init; } = InstructionPlacement.End;
     public bool IncludeEndMarker { get; init; }
     public bool IncludeTruncationCheckText { get; init; }
+    public OutputLanguage OutputLanguage { get; init; } = OutputLanguage.English;
     public string? TaskInstructions { get; init; }
     public bool ClaudeAskToQuoteFirst { get; init; }
     public string? GeminiFinalConstraints { get; init; }

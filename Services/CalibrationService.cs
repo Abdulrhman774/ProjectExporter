@@ -72,6 +72,7 @@ public static partial class CalibrationService
         if (totalTestLines <= 0)
             return new CalibrationParseResult(false, null, "Total test lines must be positive.", []);
 
+        replyText = NormalizeArabicIndicDigits(replyText);
         var matches = MarkerRegex().Matches(replyText);
         var found = new List<int>();
         foreach (Match m in matches)
@@ -145,7 +146,7 @@ public static partial class CalibrationService
         if (string.IsNullOrWhiteSpace(replyText))
             return new CalibrationParseResult(false, null, "Reply text is empty. Paste the model's response first.", []);
 
-        var trimmed = replyText.Trim();
+        var trimmed = NormalizeArabicIndicDigits(replyText.Trim());
 
         // 1) Check for END OF EXPORT FILE marker (indicates full file was read)
         var endMarkerMatch = EndMarkerRegex().Match(trimmed);
@@ -449,12 +450,21 @@ public static partial class CalibrationService
         return best;
     }
 
-    [GeneratedRegex(@"MARKER[\s\-_]?(\d{2,6})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static string NormalizeArabicIndicDigits(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        var sb = new StringBuilder(text.Length);
+        foreach (char c in text)
+            sb.Append(c is >= '\u0660' and <= '\u0669' ? (char)('0' + (c - '\u0660')) : c);
+        return sb.ToString();
+    }
+
+    [GeneratedRegex(@"(?:MARKER|علامة)[\s\-_]?(\d{2,6})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MarkerRegex();
 
-    [GeneratedRegex(@"END\s+OF\s+EXPORT\s+FILE\s+\d+\s+of\s+\d+(?:.*?last\s+line\s*:\s*(?<line>\d+))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:END\s+OF\s+EXPORT\s+FILE\s+\d+\s+of\s+\d+(?:.*?last\s+line\s*:\s*(?<line>\d+))?|نهاية\s+التصدير\s+ملف\s+\d+\s+من\s+\d+(?:.*?آخر\s+سطر\s*:\s*(?<line>\d+))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EndMarkerRegex();
 
-    [GeneratedRegex(@"(?:(?:last\s+)?line(?:\s+number)?\s*[:=#]?\s*|^)(\d{2,7}(?:,\d{3})*)(?:\s*$|\s*(?:lines?)\b)", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?:(?:last\s+)?line(?:\s+number)?|آخر\s+سطر|سطر)\s*[:=#]?\s*|^)(\d{2,7}(?:,\d{3})*)(?:\s*$|\s*(?:lines?|سطر|أسطر)\b)", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex LineNumberRegex();
 }

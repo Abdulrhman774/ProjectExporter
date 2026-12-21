@@ -868,11 +868,12 @@ public sealed class FileExporterService
                 bool isClaudeXml = options.Format == OutputFormat.Xml && options.XmlSchema == XmlSchemaKind.ClaudeDocuments;
                 bool isGeminiXml = options.Format == OutputFormat.Xml && options.XmlSchema == XmlSchemaKind.GeminiPromptContext;
 
+                var fileOfMLabel = LocalizationService.Instance.FormatForOutput("out.file_of_m", options.OutputLanguage, fileNum, totalOutputFiles);
                 if (options.Format == OutputFormat.Xml)
                 {
                     writer.WriteLine("<?xml version=\"1.0\" encoding=\"utf-8\"?>");
                     if (options.IncludeFileOfMHeader)
-                        writer.WriteLine($"<!-- File {fileNum} of {totalOutputFiles} -->");
+                        writer.WriteLine($"<!-- {fileOfMLabel} -->");
                     if (isClaudeXml) writer.WriteLine("<documents>");
                     else if (isGeminiXml) writer.WriteLine("<prompt>");
                     else writer.WriteLine("<export>");
@@ -880,9 +881,9 @@ public sealed class FileExporterService
                 else if (options.IncludeFileOfMHeader)
                 {
                     if (options.Format is OutputFormat.Markdown or OutputFormat.MarkdownXmlHybrid)
-                        writer.WriteLine($"> File {fileNum} of {totalOutputFiles}");
+                        writer.WriteLine($"> {fileOfMLabel}");
                     else
-                        writer.WriteLine($"=== File {fileNum} of {totalOutputFiles} ===");
+                        writer.WriteLine($"=== {fileOfMLabel} ===");
                     writer.WriteLine();
                 }
 
@@ -994,7 +995,7 @@ public sealed class FileExporterService
                     var lastPath = bucket.Chunks.Count > 0 ? bucket.Chunks[^1].DisplayPath : "(none)";
                     int approxEndLine = (isFirstOutput ? firstFileTreeAndWrapperLines : fileFixedOverheadLines) +
                                         bucket.Chunks.Sum(c => c.EntryTotalLines) + 1;
-                    var markerLine = FormatEndMarkerLine(options.Format, fileNum, totalOutputFiles, lastPath, approxEndLine);
+                    var markerLine = FormatEndMarkerLine(options.Format, fileNum, totalOutputFiles, lastPath, approxEndLine, options.OutputLanguage);
                     writer.WriteLine(markerLine);
                 }
             }
@@ -1567,9 +1568,9 @@ public sealed class FileExporterService
         return parts.Count > 0 ? parts : [normalized];
     }
 
-    public static string FormatEndMarkerLine(OutputFormat format, int fileNum, int totalFiles, string lastPath, int lastLine)
+    public static string FormatEndMarkerLine(OutputFormat format, int fileNum, int totalFiles, string lastPath, int lastLine, OutputLanguage outLang = OutputLanguage.English)
     {
-        var body = $"END OF EXPORT FILE {fileNum} of {totalFiles}; last path: {lastPath}; last line: {lastLine}";
+        var body = LocalizationService.Instance.FormatForOutput("out.end_marker", outLang, fileNum, totalFiles, lastPath, lastLine);
         return format switch
         {
             OutputFormat.Xml or OutputFormat.Markdown or OutputFormat.MarkdownXmlHybrid => $"<!-- {body} -->",
@@ -2083,7 +2084,10 @@ public sealed class FileExporterService
 
         if (options.IncludeTruncationCheckText)
         {
-            core = string.IsNullOrWhiteSpace(core) ? TruncationCheckSentence : $"{TruncationCheckSentence}\n\n{core}";
+            var checkSentence = options.OutputLanguage == OutputLanguage.Arabic
+                ? LocalizationService.Instance.GetForOutputLanguage("out.truncation_check", OutputLanguage.Arabic)
+                : TruncationCheckSentence;
+            core = string.IsNullOrWhiteSpace(core) ? checkSentence : $"{checkSentence}\n\n{core}";
         }
 
         return core;
@@ -2267,7 +2271,7 @@ public sealed class FileExporterService
         {
             jw.WriteStartObject();
             jw.WriteString("path", $"FILE_HEADER");
-            jw.WriteString("content", $"File {fileNum} of {totalFiles}");
+            jw.WriteString("content", LocalizationService.Instance.FormatForOutput("out.file_of_m", options.OutputLanguage, fileNum, totalFiles));
             jw.WriteEndObject();
         }
 
@@ -2330,7 +2334,7 @@ public sealed class FileExporterService
             var lastPath = chunks.Count > 0 ? chunks[^1].DisplayPath : "(none)";
             jw.WriteStartObject();
             jw.WriteString("path", "END_OF_EXPORT");
-            jw.WriteString("content", $"END OF EXPORT FILE {fileNum} of {totalFiles}; last path: {lastPath}; last line: {chunks.Sum(c => c.ContentLines)}");
+            jw.WriteString("content", LocalizationService.Instance.FormatForOutput("out.end_marker", options.OutputLanguage, fileNum, totalFiles, lastPath, chunks.Sum(c => c.ContentLines)));
             jw.WriteEndObject();
         }
 

@@ -10,6 +10,7 @@ public partial class ToastWindow : Window
     public ToastWindow(string title, string message, int durationMs = 4500)
     {
         InitializeComponent();
+        FlowDirection = Services.LocalizationService.Instance.IsRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         TitleText.Text = title;
         BodyText.Text = message;
 
