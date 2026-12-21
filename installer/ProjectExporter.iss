@@ -49,28 +49,20 @@ RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-; Arabic language support (uses Inno Setup's built-in Arabic.isl when available)
-#ifexist ReadReg(HKEY_LOCAL_MACHINE, "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1", "InstallLocation") + "Languages\Arabic.isl"
-Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
-#elifexist "C:\Program Files (x86)\Inno Setup 6\Languages\Arabic.isl"
-Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
-#elifexist "C:\Program Files\Inno Setup 6\Languages\Arabic.isl"
-Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
-#endif
+; Bundled Arabic translation (relative path — zero dependency on build machine's Inno Setup installation)
+Name: "arabic"; MessagesFile: "Languages\Arabic.isl"
 
 [CustomMessages]
 english.ContextMenuTask=Add "Export with Project Exporter" to Windows Explorer right-click menu
 english.LaunchProgram=Launch {#MyAppName}
-english.KeepDataQuestion=Do you want to delete your Project Exporter settings, profiles, and export history in:%n%n%1%n%nChoose No (recommended) to keep your settings for future installs.
+english.KeepDataQuestion=Do you want to delete your Project Exporter settings, presets, and export history in:%n%n%1%n%nChoose No (recommended) to keep your settings for future installs.
 english.DocsShortcutEn=User Guide (English)
 english.DocsShortcutAr=User Guide (Arabic)
-#ifexist "C:\Program Files (x86)\Inno Setup 6\Languages\Arabic.isl"
 arabic.ContextMenuTask=إضافة "Export with Project Exporter" إلى قائمة الزر الأيمن في مستكشف Windows
 arabic.LaunchProgram=تشغيل {#MyAppName}
-arabic.KeepDataQuestion=هل تريد حذف الإعدادات وملفات التعريف وسجل التصدير في:%n%n%1%n%nاختر لا (موصى به) للاحتفاظ بإعداداتك للتثبيتات المستقبلية.
+arabic.KeepDataQuestion=هل تريد حذف الإعدادات والإعدادات المسبقة للنماذج وسجل التصدير في:%n%n%1%n%nاختر لا (موصى به) للاحتفاظ بإعداداتك للتثبيتات المستقبلية.
 arabic.DocsShortcutEn=دليل الاستخدام (English)
 arabic.DocsShortcutAr=دليل الاستخدام (العربية)
-#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

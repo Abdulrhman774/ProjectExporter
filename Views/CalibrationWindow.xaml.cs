@@ -49,12 +49,13 @@ public partial class CalibrationWindow : Window
             ? Defaults.GetDefaultExportFilesDirectory()
             : outputDirectory;
 
-        HeaderTitle.Text = $"Calibrate: {profile.Name}";
-        HeaderSubtitle.Text = $"Reading mode: {readingMode} · Current status: {profile.LimitsStatusBadge}";
+        var loc = LocalizationService.Instance;
+        HeaderTitle.Text = loc.Format("calib.header_fmt", profile.DisplayName);
+        HeaderSubtitle.Text = loc.Format("calib.subtitle_fmt", Converters.EnumDisplayConverter.GetLocalizedEnumDisplay(readingMode), profile.LimitsStatusBadge);
 
         LastExportInfoText.Text = lastManifest.Count > 0
-            ? $"Last export manifest loaded: {lastManifest.Count} file entries, {_lastExportLines:N0} lines, ~{_lastExportTokens:N0} tokens, {_lastExportChars / 1024.0:0.0} KB."
-            : "No export manifest from this session yet. You can still paste a bare line number (e.g. '8814') or run an export first to match file paths.";
+            ? loc.Format("calib.manifest_loaded", loc.FormatNumber(lastManifest.Count), loc.FormatNumber(_lastExportLines), loc.FormatNumber(_lastExportTokens), (_lastExportChars / 1024.0).ToString("0.0"))
+            : loc["calib.manifest_empty"];
 
         PopulateBannerFiles();
         SourceInitialized += (_, _) => ThemeService.ApplyWindowTitleBarTheme(this);
@@ -69,7 +70,7 @@ public partial class CalibrationWindow : Window
         {
             BannerFilesPanel.Children.Add(new TextBlock
             {
-                Text = "No output files from this session yet. Run an export first so your output files appear here.",
+                Text = LocalizationService.Instance["calib.no_outputs"],
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12
             });

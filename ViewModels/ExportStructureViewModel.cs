@@ -20,6 +20,15 @@ public sealed class ExportStructureViewModel : ObservableObject
 
     public Dictionary<string, List<string>> RememberedSelectionsByRoot { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    public string SourcePathsCountDisplay => Services.LocalizationService.Instance.FormatPlural("plural.items", SourcePaths.Count);
+
+    public void RefreshLocalizedStrings()
+    {
+        OnPropertyChanged(nameof(SourcePathsCountDisplay));
+        if (_copyButtonText is "Copy" or "نسخ")
+            CopyButtonText = Services.LocalizationService.Instance["btn.copy"];
+    }
+
     private string? _selectedSourcePath;
     public string? SelectedSourcePath { get => _selectedSourcePath; set => SetProperty(ref _selectedSourcePath, value); }
 
@@ -126,7 +135,7 @@ public sealed class ExportStructureViewModel : ObservableObject
     public string PreviewText { get => _previewText; set { if (SetProperty(ref _previewText, value)) OnPropertyChanged(nameof(HasPreview)); } }
     public bool HasPreview => !string.IsNullOrEmpty(PreviewText);
 
-    private string _copyButtonText = "Copy";
+    private string _copyButtonText = Services.LocalizationService.Instance["btn.copy"];
     public string CopyButtonText { get => _copyButtonText; set => SetProperty(ref _copyButtonText, value); }
 
     public int AddPaths(IEnumerable<string> paths)

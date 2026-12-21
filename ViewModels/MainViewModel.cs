@@ -96,8 +96,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public ICollectionView FilteredPreviewFiles { get; }
 
-    public IReadOnlyList<ThemeSwatchItem> AvailableThemes => ThemeService.AvailableThemes;
-    public IReadOnlyList<AccentPreset> AccentPresets => ThemeService.AccentPresets;
+    public IReadOnlyList<ThemeSwatchItem> AvailableThemes => ThemeService.AvailableThemes.ToList();
+    public IReadOnlyList<AccentPreset> AccentPresets => ThemeService.AccentPresets.ToList();
     public IReadOnlyList<string> UiFontChoices => ThemeService.UiFontChoices;
     public IReadOnlyList<string> MonoFontChoices => ThemeService.MonoFontChoices;
     public IReadOnlyList<TextSizePreset> TextSizePresets { get; } = [TextSizePreset.Small, TextSizePreset.Medium, TextSizePreset.Large, TextSizePreset.ExtraLarge];
@@ -142,6 +142,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 ThemeService.ApplyTheme(value, CustomAccentHex);
                 OnPropertyChanged(nameof(CurrentThemeLabel));
+                OnPropertyChanged(nameof(CurrentThemeButtonText));
             }
         }
     }
@@ -232,6 +233,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 RefreshPackSuggestions();
                 RefreshProfileAnalysis();
                 OnPropertyChanged(nameof(UiScaleLabel));
+                OnPropertyChanged(nameof(WatchButtonText));
+                OnPropertyChanged(nameof(ExplorerStatusText));
+                OnPropertyChanged(nameof(CurrentThemeButtonText));
+                OnPropertyChanged(nameof(AvailableThemes));
+                OnPropertyChanged(nameof(AccentPresets));
+                StructureVm.RefreshLocalizedStrings();
+                if (StatusText is "Ready" or "جاهز") StatusText = LocalizationService.Instance["status.ready"];
             }
         }
     }
@@ -294,7 +302,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         set { if (SetProperty(ref _isExplorerRegistered, value)) OnPropertyChanged(nameof(ExplorerStatusText)); }
     }
 
-    public string ExplorerStatusText => IsExplorerRegistered ? "Registered in Explorer right-click menu" : "Not registered";
+    public string ExplorerStatusText => IsExplorerRegistered
+        ? LocalizationService.Instance["settings.explorer_registered"]
+        : LocalizationService.Instance["settings.explorer_not_registered"];
+
+    public string CurrentThemeButtonText
+    {
+        get
+        {
+            var loc = LocalizationService.Instance;
+            var key = $"theme.{SelectedTheme}";
+            var themeName = loc.Get(key);
+            if (themeName == key) themeName = CurrentThemeLabel;
+            return loc.Format("nav.theme_prefix", themeName);
+        }
+    }
 
     // ==================== PROFILE INSPECTOR, OVERHEAD & UNDO BAR ====================
 
@@ -369,7 +391,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     // Watch mode
     private bool _isWatching;
     public bool IsWatching { get => _isWatching; set { if (SetProperty(ref _isWatching, value)) OnPropertyChanged(nameof(WatchButtonText)); } }
-    public string WatchButtonText => IsWatching ? "Stop Watching" : "Start Watch & Auto Re-export";
+    public string WatchButtonText => IsWatching
+        ? LocalizationService.Instance["files.watch_stop"]
+        : LocalizationService.Instance["files.watch_start"];
 
     // Run / Progress / Banner / Summary
     private bool _isRunning;

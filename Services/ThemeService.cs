@@ -8,8 +8,31 @@ using ThemeMode = ProjectExporter.Models.ThemeMode;
 
 namespace ProjectExporter.Services;
 
-public sealed record ThemeSwatchItem(ThemeMode Mode, string Label, string BgHex, string SurfaceHex, string AccentHex);
-public sealed record AccentPreset(string Name, string? HexColor);
+public sealed record ThemeSwatchItem(ThemeMode Mode, string Label, string BgHex, string SurfaceHex, string AccentHex)
+{
+    public string LocalizedLabel
+    {
+        get
+        {
+            var key = $"theme.{Mode}";
+            var val = LocalizationService.Instance.Get(key);
+            return val == key ? Label : val;
+        }
+    }
+}
+
+public sealed record AccentPreset(string Name, string? HexColor)
+{
+    public string LocalizedName
+    {
+        get
+        {
+            var key = $"accent.{Name.Replace(" ", "")}";
+            var val = LocalizationService.Instance.Get(key);
+            return val == key ? Name : val;
+        }
+    }
+}
 
 public static class ThemeService
 {
@@ -94,7 +117,7 @@ public static class ThemeService
         var app = Application.Current;
         if (app is null) return;
 
-        var themeUri = new Uri(GetThemeDictionaryPath(mode), UriKind.Relative);
+        var themeUri = new Uri($"pack://application:,,,/ProjectExporter;component/{GetThemeDictionaryPath(mode)}", UriKind.Absolute);
         var newThemeDict = new ResourceDictionary { Source = themeUri };
 
         // Optional custom accent override applied cleanly on top of the theme dictionary

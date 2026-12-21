@@ -180,6 +180,8 @@ public sealed class LocalizationService : INotifyPropertyChanged
             ? FormatDigits(text, DigitStyle.ArabicIndic)
             : text;
 
+    public string FormatNumber(long value) => FormatDigitsOrPlain(value.ToString("N0"));
+
     /// <summary>
     /// Formats UI numbers with Western or Arabic-Indic digits. Never call on exported source code or paths.
     /// </summary>

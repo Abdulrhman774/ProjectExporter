@@ -192,9 +192,11 @@ public partial class PickFilesWindow : Window
         }
 
         foreach (var r in _roots) Walk(r);
+        var loc = LocalizationService.Instance;
+        var filesPlural = loc.FormatPlural("plural.files", count);
         SummaryText.Text = tokens > 0
-            ? $"Selected: {count:N0} file(s)  •  {StructureTreeNode.FormatSize(bytes)}  •  ~{StructureTreeNode.FormatTokens(tokens)} tokens"
-            : $"Selected: {count:N0} file(s)  •  {StructureTreeNode.FormatSize(bytes)}";
+            ? loc.Format("pick.selected_summary_tokens", filesPlural, StructureTreeNode.FormatSize(bytes), StructureTreeNode.FormatTokens(tokens))
+            : loc.Format("pick.selected_summary", filesPlural, StructureTreeNode.FormatSize(bytes));
     }
 
     private void SendToExportFiles_Click(object sender, RoutedEventArgs e)

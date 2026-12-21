@@ -38,11 +38,12 @@ public sealed class ExclusionPackItemVm : ObservableObject
             var locDesc = LocalizationService.Instance.Get(descKey);
             var effectiveDesc = locDesc == descKey ? Definition.Description : locDesc;
             var parts = new List<string>();
+            var loc = LocalizationService.Instance;
             if (!string.IsNullOrWhiteSpace(effectiveDesc)) parts.Add(effectiveDesc);
-            if (Definition.Directories.Count > 0) parts.Add($"Dirs: {string.Join(", ", Definition.Directories)}");
-            if (Definition.AnchoredOnly.Count > 0) parts.Add($"Root-anchored (marker-confirmed): {string.Join(", ", Definition.AnchoredOnly)}");
-            if (Definition.Files.Count > 0) parts.Add($"Files: {string.Join(", ", Definition.Files)}");
-            if (Definition.Markers.Count > 0) parts.Add($"Detected by: {string.Join(", ", Definition.Markers)}");
+            if (Definition.Directories.Count > 0) parts.Add($"{loc["pack.tip_dirs"]}: {string.Join(", ", Definition.Directories)}");
+            if (Definition.AnchoredOnly.Count > 0) parts.Add($"{loc["pack.tip_anchored"]}: {string.Join(", ", Definition.AnchoredOnly)}");
+            if (Definition.Files.Count > 0) parts.Add($"{loc["pack.tip_files"]}: {string.Join(", ", Definition.Files)}");
+            if (Definition.Markers.Count > 0) parts.Add($"{loc["pack.tip_markers"]}: {string.Join(", ", Definition.Markers)}");
             return string.Join("\n", parts);
         }
     }
@@ -107,8 +108,27 @@ public sealed class ExportFilesViewModel : ObservableObject
         foreach (var p in ExclusionPacks) p.RefreshLocalizedLabels();
         SyncActivePackChips();
         NotifySelectionChanged();
+        NotifyOverridePropertiesChanged();
         OnPropertyChanged(nameof(ProfileExpanderHeader));
         OnPropertyChanged(nameof(ExclusionPacksHeaderSummary));
+        OnPropertyChanged(nameof(EffectiveTokenBudgetDisplay));
+        OnPropertyChanged(nameof(OverriddenFieldsSummary));
+        OnPropertyChanged(nameof(CompactProfileSummary));
+        OnPropertyChanged(nameof(LimitsStatusBadge));
+        OnPropertyChanged(nameof(SelectedProfileLocalizedDescription));
+        OnPropertyChanged(nameof(SourcePathsCountDisplay));
+        OnPropertyChanged(nameof(ExportAllSummaryLine));
+        OnPropertyChanged(nameof(ExportAllOutputDirLine));
+        OnPropertyChanged(nameof(MaxLinesNote));
+        OnPropertyChanged(nameof(MaxCharsNote));
+        OnPropertyChanged(nameof(MaxSizeMbNote));
+        OnPropertyChanged(nameof(MaxFilesPerChatNote));
+        OnPropertyChanged(nameof(MaxTotalKbPerChatNote));
+        OnPropertyChanged(nameof(MaxTotalTokensPerChatNote));
+        OnPropertyChanged(nameof(IncludeEndMarkerNote));
+        OnPropertyChanged(nameof(IncludeTruncationCheckNote));
+        foreach (var p in TargetProfiles) p.RefreshLocalizedDisplay();
+        NotifyProfileStateChanged();
     }
 
     public event Action? ExclusionPacksChanged;
@@ -434,15 +454,14 @@ public sealed class ExportFilesViewModel : ObservableObject
     ];
     public IReadOnlyList<TokenBudgetPreset> TokenBudgetPresets { get; } =
     [
-        new("32k tokens", 32_000),
-        new("64k tokens", 64_000),
-        new("100k tokens", 100_000),
-        new("128k tokens", 128_000),
-        new("150k tokens", 150_000),
-        new("200k tokens", 200_000),
-        new("250k tokens", 250_000),
-        new("1M tokens", 1_000_000),
-        new("Custom", null)
+        new("32k Tokens", 32_000),
+        new("64k Tokens", 64_000),
+        new("100k Tokens", 100_000),
+        new("128k Tokens", 128_000),
+        new("150k Tokens", 150_000),
+        new("200k Tokens", 200_000),
+        new("250k Tokens", 250_000),
+        new("1M Tokens", 1_000_000)
     ];
 
     // ==================== TARGET MODEL PROFILE & OVERRIDES ====================
@@ -470,69 +489,73 @@ public sealed class ExportFilesViewModel : ObservableObject
     public IReadOnlyCollection<string> ManualOverrides => _manualOverrides;
     public bool HasAnyManualOverride => IsProfileActive && _manualOverrides.Count > 0;
     public string OverriddenFieldsSummary =>
-        !IsProfileActive ? "Custom mode (all manual)" :
-        _manualOverrides.Count == 0 ? "All profile fields set to Auto" :
-        $"Manual overrides ({_manualOverrides.Count}): {string.Join(", ", _manualOverrides.OrderBy(x => x))}";
+        !IsProfileActive ? LocalizationService.Instance["files.custom_mode_summary"] :
+        _manualOverrides.Count == 0 ? LocalizationService.Instance["files.all_auto_summary"] :
+        LocalizationService.Instance.Format("files.manual_overrides_summary", _manualOverrides.Count, string.Join(", ", _manualOverrides.OrderBy(x => x)));
+
+    private string GetLocalizedNote(string profileNoteKey, string locKey)
+    {
+        if (LocalizationService.Instance.CurrentLanguage == UiLanguage.Arabic && SelectedTargetProfile is not { IsUserCreated: true })
+            return LocalizationService.Instance[locKey];
+        return SelectedTargetProfile?.GetNote(profileNoteKey, LocalizationService.Instance[locKey]) ?? LocalizationService.Instance[locKey];
+    }
 
     // Per-field auto/manual badge & reset states
     public bool IsOutputFormatManual => IsFieldManual("outputFormat");
     public string OutputFormatBadge => GetFieldBadge("outputFormat");
-    public string OutputFormatNote => SelectedTargetProfile?.GetNote("outputFormat", "Controls how files are formatted for the target model.") ?? "";
+    public string OutputFormatNote => GetLocalizedNote("outputFormat", "note.output_format");
 
     public bool IsSplitModeManual => IsFieldManual("splitStrategy");
     public string SplitModeBadge => GetFieldBadge("splitStrategy");
-    public string SplitModeNote => SelectedTargetProfile?.GetNote("splitStrategy", "Controls how files are grouped into output bundles.") ?? "";
+    public string SplitModeNote => GetLocalizedNote("splitStrategy", "note.split_mode");
 
     public bool IsMaxTokensManual => IsFieldManual("maxTokensPerOutputFile");
     public string MaxTokensBadge => GetFieldBadge("maxTokensPerOutputFile");
-    public string MaxTokensNote => SelectedTargetProfile?.GetNote("limits", "Optional max tokens per output file. Empty = no limit.") ?? "";
+    public string MaxTokensNote => GetLocalizedNote("limits", "note.max_tokens");
 
     public bool IsMaxLinesManual => IsFieldManual("maxLinesPerOutputFile");
     public string MaxLinesBadge => GetFieldBadge("maxLinesPerOutputFile");
-    public string MaxLinesNote => "Optional max total lines per output file (including headers, tags & fences). Empty = no limit.";
+    public string MaxLinesNote => LocalizationService.Instance["note.max_lines"];
 
     public bool IsMaxCharsManual => IsFieldManual("maxCharsPerOutputFile");
     public string MaxCharsBadge => GetFieldBadge("maxCharsPerOutputFile");
-    public string MaxCharsNote => "Optional max characters per output file. Empty = no limit.";
+    public string MaxCharsNote => LocalizationService.Instance["note.max_chars"];
 
     public bool IsMaxSizeMbManual => IsFieldManual("maxSizeMbPerOutputFile");
     public string MaxSizeMbBadge => GetFieldBadge("maxSizeMbPerOutputFile");
-    public string MaxSizeMbNote => "Optional max MB per output file. Empty = no limit.";
+    public string MaxSizeMbNote => LocalizationService.Instance["note.max_size_mb"];
 
     public bool IsMaxFilesPerChatManual => IsFieldManual("maxFilesPerChat");
     public string MaxFilesPerChatBadge => GetFieldBadge("maxFilesPerChat");
-    public string MaxFilesPerChatNote => "OPTIONAL INFO ONLY — shows an estimate of chats in Profile Inspector. Never creates batch folders or alters output.";
+    public string MaxFilesPerChatNote => LocalizationService.Instance["note.max_files_chat"];
 
     public bool IsMaxTotalKbPerChatManual => IsFieldManual("maxTotalKbPerChat");
     public string MaxTotalKbPerChatBadge => GetFieldBadge("maxTotalKbPerChat");
-    public string MaxTotalKbPerChatNote => "OPTIONAL INFO ONLY — shows estimated chats in Profile Inspector and powers the manual 'Group by total size' button in Batch Helper. Never alters flat output.";
+    public string MaxTotalKbPerChatNote => LocalizationService.Instance["note.max_kb_chat"];
 
     public bool IsMaxTotalTokensPerChatManual => IsFieldManual("maxTotalTokensPerChat");
     public string MaxTotalTokensPerChatBadge => GetFieldBadge("maxTotalTokensPerChat");
-    public string MaxTotalTokensPerChatNote => "OPTIONAL INFO ONLY — shows estimated chats by token cap in Profile Inspector and powers 'Group by total size' in Batch Helper.";
+    public string MaxTotalTokensPerChatNote => LocalizationService.Instance["note.max_tokens_chat"];
 
     public bool IsReadingModeManual => IsFieldManual("readingMode");
     public string ReadingModeBadge => GetFieldBadge("readingMode");
-    public string ReadingModeNote => SelectedTargetProfile?.GetNote("readingMode",
-        "InlineContext: chat app injects text into context and truncates at its cap (strict per-file limits). SandboxTool: app stores file in a sandbox and reads via code (limits become soft warnings; Raw Pack recommended). IdeAgent: reads workspace directly.") ?? "";
+    public string ReadingModeNote => GetLocalizedNote("readingMode", "note.reading_mode");
 
     public bool IsDeliveryModeManual => IsFieldManual("deliveryMode");
     public string DeliveryModeBadge => GetFieldBadge("deliveryMode");
-    public string DeliveryModeNote => SelectedTargetProfile?.GetNote("deliveryMode",
-        "BundledFiles: combines files into formatted output bundles. RawPack: preserves original relative paths + MANIFEST.md + optional TASK.md + optional .zip.") ?? "";
+    public string DeliveryModeNote => GetLocalizedNote("deliveryMode", "note.delivery_mode");
 
     public bool IsTreeInOutputManual => IsFieldManual("treeInOutput");
     public string TreeInOutputBadge => GetFieldBadge("treeInOutput");
-    public string TreeInOutputNote => SelectedTargetProfile?.GetNote("treeInOutput",
-        "Controls how the project tree is included. DirectoriesOnlyWithCounts caps inline tree in file 1 to 10% of the line limit and writes the full tree to TREE.md.") ?? "";
+    public string TreeInOutputNote => GetLocalizedNote("treeInOutput", "note.tree_in_output");
 
     public bool IsIncludeEndMarkerManual => IsFieldManual("includeEndMarker");
     public string IncludeEndMarkerBadge => GetFieldBadge("includeEndMarker");
-    public string IncludeEndMarkerNote => "Appends an END OF EXPORT marker on the last line of each output file to detect silent truncation.";
+    public string IncludeEndMarkerNote => LocalizationService.Instance["note.end_marker"];
 
     public bool IsIncludeTruncationCheckManual => IsFieldManual("includeTruncationCheckText");
     public string IncludeTruncationCheckBadge => GetFieldBadge("includeTruncationCheckText");
-    public string IncludeTruncationCheckNote => "Appends a short instruction asking the model to report the last visible END marker or file path first.";
+    public string IncludeTruncationCheckNote => LocalizationService.Instance["note.truncation_check"];
 
     private string _profileDescription = string.Empty;
     public string ProfileDescription { get => _profileDescription; set => SetProperty(ref _profileDescription, value); }
@@ -551,22 +574,38 @@ public sealed class ExportFilesViewModel : ObservableObject
     public IReadOnlyList<CalibrationRecord> CalibrationHistory => SelectedTargetProfile?.CalibrationHistory ?? [];
     public bool HasCalibrationHistory => CalibrationHistory.Count > 0;
 
+    public string SelectedProfileLocalizedDescription => SelectedTargetProfile?.LocalizedDescription ?? string.Empty;
+    public string SourcePathsCountDisplay => LocalizationService.Instance.FormatPlural("plural.items", SourcePaths.Count);
+    public string ExportAllSummaryLine => LocalizationService.Instance.Format(
+        "all.summary_line",
+        SelectedTargetProfile?.DisplayName ?? LocalizationService.Instance["files.profile_none_name"],
+        LocalizationService.Instance.FormatNumber(SourcePaths.Count),
+        Converters.EnumDisplayConverter.GetLocalizedEnumDisplay(OutputFormat),
+        Converters.EnumDisplayConverter.GetLocalizedEnumDisplay(SplitMode));
+    public string ExportAllOutputDirLine => LocalizationService.Instance.Format(
+        "all.output_dir_label",
+        LocalizationService.Instance.IsolateLtr(OutputDirectory));
+
     public string CompactProfileSummary
     {
         get
         {
-            var name = SelectedTargetProfile?.Name ?? "Custom / Manual";
-            var modeStr = ReadingMode == ProfileReadingMode.SandboxTool ? "Sandbox" :
-                          ReadingMode == ProfileReadingMode.IdeAgent ? "IDE Agent" : "Inline";
-            var fmt = DeliveryMode == ExportDeliveryMode.RawPack ? "Raw Pack" : OutputFormat.ToString();
+            var loc = LocalizationService.Instance;
+            var name = SelectedTargetProfile?.DisplayName ?? loc["files.profile_none_name"];
+            var modeStr = Converters.EnumDisplayConverter.GetLocalizedEnumDisplay(ReadingMode);
+            var fmt = DeliveryMode == ExportDeliveryMode.RawPack
+                ? Converters.EnumDisplayConverter.GetLocalizedEnumDisplay(ExportDeliveryMode.RawPack)
+                : Converters.EnumDisplayConverter.GetLocalizedEnumDisplay(OutputFormat);
             var limitParts = new List<string>();
-            if (TryParsePositiveInt(MaxLinesPerOutputText, out int ml)) limitParts.Add($"{ml:N0} lines/file");
-            if (TryParsePositiveInt(MaxTokensPerFileText, out int mt)) limitParts.Add($"{mt:N0} tok/file");
-            if (TryParsePositiveInt(MaxCharsPerOutputText, out int mc)) limitParts.Add($"{mc:N0} chars/file");
-            if (TryParsePositiveDouble(MaxSizeMbPerOutputText, out double ms)) limitParts.Add($"{ms:0.##} MB/file");
-            var limitStr = limitParts.Count > 0 ? string.Join(", ", limitParts) : "no per-file limit";
-            var ovStr = IsProfileActive && _manualOverrides.Count > 0 ? $" · {_manualOverrides.Count} override(s)" : "";
-            return $"Profile: {name} ({modeStr}) · {fmt} · {limitStr}{ovStr}   (click to jump to profile ↓)";
+            if (TryParsePositiveInt(MaxLinesPerOutputText, out int ml)) limitParts.Add($"{loc.FormatNumber(ml)} {loc["col.lines"]}");
+            if (TryParsePositiveInt(MaxTokensPerFileText, out int mt)) limitParts.Add($"{loc.FormatNumber(mt)} Tokens");
+            if (TryParsePositiveInt(MaxCharsPerOutputText, out int mc)) limitParts.Add($"{loc.FormatNumber(mc)} ch");
+            if (TryParsePositiveDouble(MaxSizeMbPerOutputText, out double ms)) limitParts.Add($"{ms:0.##} MB");
+            var limitStr = limitParts.Count > 0 ? string.Join(", ", limitParts) : loc["files.compact_no_limit"];
+            var ovStr = IsProfileActive && _manualOverrides.Count > 0
+                ? loc.Format("files.compact_overrides", loc.FormatNumber(_manualOverrides.Count))
+                : string.Empty;
+            return loc.Format("files.compact_summary", name, modeStr, fmt, limitStr, ovStr);
         }
     }
 
@@ -585,24 +624,24 @@ public sealed class ExportFilesViewModel : ObservableObject
 
     public bool IsTreePlacementManual => IsFieldManual("structureTreePlacement");
     public string TreePlacementBadge => GetFieldBadge("structureTreePlacement");
-    public string TreePlacementNote => SelectedTargetProfile?.GetNote("structureTreePlacement", "Where to include the project directory tree.") ?? "";
+    public string TreePlacementNote => GetLocalizedNote("structureTreePlacement", "note.tree_placement");
 
     public bool IsInstructionPlacementManual => IsFieldManual("instructionPlacement");
     public string InstructionPlacementBadge => GetFieldBadge("instructionPlacement");
-    public string InstructionPlacementNote => SelectedTargetProfile?.GetNote("instructionPlacement", "Where to place your Task / Instructions relative to the code.") ?? "";
+    public string InstructionPlacementNote => GetLocalizedNote("instructionPlacement", "note.instruction_placement");
 
     public bool IsUseRelativePathsManual => IsFieldManual("useRelativePaths");
     public string UseRelativePathsBadge => GetFieldBadge("useRelativePaths");
-    public string UseRelativePathsNote => SelectedTargetProfile?.GetNote("useRelativePaths", "Use relative paths instead of full local paths.") ?? "";
+    public string UseRelativePathsNote => GetLocalizedNote("useRelativePaths", "note.relative_paths");
 
     public bool IsWarnOnInstructionFilesManual => IsFieldManual("warnOnInstructionFiles");
     public string WarnOnInstructionFilesBadge => GetFieldBadge("warnOnInstructionFiles");
-    public string WarnOnInstructionFilesNote => SelectedTargetProfile?.GetNote("warnOnInstructionFiles", "Warn when repository instruction files (AGENTS.md, .cursorrules, etc.) are present.") ?? "";
+    public string WarnOnInstructionFilesNote => GetLocalizedNote("warnOnInstructionFiles", "note.warn_instr_files");
 
     public string HardLimitsNote => SelectedTargetProfile?.GetNote("hardLimitWarnings", "Vendor upload limits and guardrails.") ?? "";
 
     private bool IsFieldManual(string key) => IsProfileActive && _manualOverrides.Contains(key);
-    private string GetFieldBadge(string key) => !IsProfileActive ? string.Empty : (_manualOverrides.Contains(key) ? "manual" : "auto");
+    private string GetFieldBadge(string key) => !IsProfileActive ? string.Empty : (_manualOverrides.Contains(key) ? LocalizationService.Instance["files.badge_manual"] : LocalizationService.Instance["files.badge_auto"]);
 
     public void MarkFieldManual(string key)
     {
@@ -717,7 +756,9 @@ public sealed class ExportFilesViewModel : ObservableObject
     private void NotifyProfileStateChanged()
     {
         OnPropertyChanged(nameof(SelectedTargetProfile));
+        OnPropertyChanged(nameof(SelectedProfileLocalizedDescription));
         OnPropertyChanged(nameof(ProfileExpanderHeader));
+        OnPropertyChanged(nameof(ExportAllSummaryLine));
         OnPropertyChanged(nameof(IsProfileActive));
         OnPropertyChanged(nameof(IsClaudeProfile));
         OnPropertyChanged(nameof(IsChatGptProfile));
@@ -894,7 +935,16 @@ public sealed class ExportFilesViewModel : ObservableObject
             if (SetProperty(ref _maxTokensPerFileText, value))
             {
                 MarkFieldManual("maxTokensPerOutputFile");
-                if (TryParsePositiveInt(value, out _)) EnsureStrictEnforcementForManualLimit();
+                if (TryParsePositiveInt(value, out int parsedTok))
+                {
+                    EnsureStrictEnforcementForManualLimit();
+                    _selectedTokenBudgetPreset = TokenBudgetPresets.FirstOrDefault(p => p.Tokens == parsedTok);
+                }
+                else
+                {
+                    _selectedTokenBudgetPreset = null;
+                }
+                OnPropertyChanged(nameof(SelectedTokenBudgetPreset));
                 OnPropertyChanged(nameof(MaxTokensError));
                 OnPropertyChanged(nameof(EffectiveTokenBudgetDisplay));
                 OnPropertyChanged(nameof(CompactProfileSummary));
@@ -998,9 +1048,9 @@ public sealed class ExportFilesViewModel : ObservableObject
     {
         get
         {
-            if (!TryParsePositiveInt(MaxTokensPerFileText, out int raw)) return "No token limit";
+            if (!TryParsePositiveInt(MaxTokensPerFileText, out int raw)) return LocalizationService.Instance["files.no_token_limit"];
             int eff = ProfileAnalyzerService.GetEffectiveTokenBudget(raw, SafetyMarginPercent);
-            return $"Effective token cap: ~{eff:N0} tok ({SafetyMarginPercent}% margin)";
+            return LocalizationService.Instance.Format("files.effective_token_cap", eff.ToString("N0"), SafetyMarginPercent);
         }
     }
 
@@ -1117,7 +1167,7 @@ public sealed class ExportFilesViewModel : ObservableObject
     public string ProfileExpanderHeader =>
         LocalizationService.Instance.Format(
             "banner.profile_expander",
-            SelectedTargetProfile is { IsCustom: false } p ? p.Name : "None / Manual");
+            SelectedTargetProfile is { IsCustom: false } p ? p.Name : LocalizationService.Instance["files.profile_none_name"]);
 
     public bool IsBundledDelivery => DeliveryMode == ExportDeliveryMode.BundledFiles;
     public bool IsRawPackDelivery => DeliveryMode == ExportDeliveryMode.RawPack;
@@ -1336,7 +1386,7 @@ public sealed class ExportFilesViewModel : ObservableObject
 
     public ExportFilesViewModel()
     {
-        _selectedTokenBudgetPreset = TokenBudgetPresets[3]; // 128k
+        _selectedTokenBudgetPreset = null;
     }
 
     public int AddPaths(IEnumerable<string> paths)

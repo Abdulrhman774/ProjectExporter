@@ -36,7 +36,7 @@ Download the latest Windows installer or portable ZIP from **GitHub Releases**:
 
 - **English User Guide** *(includes "For Developers" build & architecture guide)*: [docs/USER_GUIDE.en.md](docs/USER_GUIDE.en.md)
 - **دليل الاستخدام بالعربية (Arabic User Guide)**: [docs/USER_GUIDE.ar.md](docs/USER_GUIDE.ar.md)
-- **Live Arabic/RTL UI (Phase 4a)**: Switch **Settings → Interface Language** between **English** and **العربية** instantly (no restart), with independent **Output Language** and **UI Number Format** (Western / Arabic-Indic). Secondary dialogs & installer `Arabic.isl` bundling complete in Phase 4b.
+- **Live Arabic/RTL UI (English & العربية)**: Switch **Settings → Interface Language** instantly (no restart) across the main window and all dialogs, with independent **Output Language**, **UI Number Format** (Western / Arabic-Indic), and bundled English/Arabic Inno Setup installer (`installer/Languages/Arabic.isl`).
 - **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 - **Security & Privacy**: [SECURITY.md](SECURITY.md)
 

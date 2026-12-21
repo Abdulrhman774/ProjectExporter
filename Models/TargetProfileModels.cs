@@ -33,8 +33,15 @@ public sealed class CalibrationRecord
         $"{MeasuredUtc:yyyy-MM-dd} [{SourceKind}] — {MeasuredLines:N0} lines, ~{MeasuredTokens:N0} tok, {MeasuredChars / 1024.0:0.0} KB ({PercentRead:0.#}%){(HasGaps ? " [GAPS]" : "")}";
 }
 
-public sealed class TargetProfile
+public sealed class TargetProfile : System.ComponentModel.INotifyPropertyChanged
 {
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    public void RefreshLocalizedDisplay()
+    {
+        PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(DisplayName)));
+        PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(LocalizedDescription)));
+        PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(LimitsStatusBadge)));
+    }
     public const int CurrentProfileSchemaVersion = 4;
 
     // Defaults to 0 so legacy JSON files without "SchemaVersion" always trigger safe migration
@@ -104,11 +111,43 @@ public sealed class TargetProfile
 
     public bool HasMeasuredLimits => MeasuredLimits is not null;
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayName
+    {
+        get
+        {
+            if (Id.Equals("none", StringComparison.OrdinalIgnoreCase))
+                return Services.LocalizationService.Instance["files.profile_none_name"];
+            if (!IsUserCreated)
+            {
+                var key = $"profile.{Id.ToLowerInvariant()}.name";
+                var loc = Services.LocalizationService.Instance.Get(key);
+                if (loc != key) return loc;
+            }
+            return Name;
+        }
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string LocalizedDescription
+    {
+        get
+        {
+            if (Id.Equals("none", StringComparison.OrdinalIgnoreCase))
+                return Services.LocalizationService.Instance["profile.none.desc"];
+            if (IsUserCreated || LimitsVerified)
+                return Description;
+            var key = $"profile.{Id.ToLowerInvariant()}.desc";
+            var loc = Services.LocalizationService.Instance.Get(key);
+            return loc == key ? Description : loc;
+        }
+    }
+
     public string LimitsStatusBadge =>
-        IsCustom ? "manual" :
-        MeasuredLimits is not null ? $"measured ({MeasuredLimits.MeasuredUtc:yyyy-MM-dd})" :
-        LimitsVerified ? "verified" :
-        "unverified (rough 2026-12-20)";
+        IsCustom ? Services.LocalizationService.Instance["files.limits_badge_manual"] :
+        MeasuredLimits is not null ? Services.LocalizationService.Instance.Format("files.limits_badge_measured", MeasuredLimits.MeasuredUtc.ToString("yyyy-MM-dd")) :
+        LimitsVerified ? Services.LocalizationService.Instance["files.limits_badge_verified"] :
+        Services.LocalizationService.Instance["files.limits_badge_unverified"];
 
     public bool HasAnyPerFileLimit =>
         MaxLinesPerOutputFile is > 0 ||

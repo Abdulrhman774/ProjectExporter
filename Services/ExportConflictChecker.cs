@@ -4,14 +4,23 @@ namespace ProjectExporter.Services;
 
 /// <summary>
 /// Pure-C# conflict detector and effective-settings builder.
+/// Uses LocalizationService templates (never concatenates sentences or raw enum names).
 /// Always emits non-blocking warnings with suggested one-click fixes — never silently alters user settings.
 /// </summary>
 public static class ExportConflictChecker
 {
+    private static string EnumLabel<TEnum>(TEnum val) where TEnum : struct, Enum
+    {
+        var key = $"enum.{typeof(TEnum).Name}.{val}";
+        var loc = LocalizationService.Instance.Get(key);
+        return loc == key ? val.ToString() : loc;
+    }
+
     public static List<ProfileWarning> DetectConflicts(
         ExportFilesOptions options,
         int estimatedTreeLines = 0)
     {
+        var loc = LocalizationService.Instance;
         var warnings = new List<ProfileWarning>();
 
         bool hasAnyPerFileLimit =
@@ -27,8 +36,8 @@ public static class ExportConflictChecker
             warnings.Add(new ProfileWarning(
                 "CONFLICT_RAWPACK_BUNDLED_OPTIONS",
                 "Info",
-                "Raw Pack copies original source files unmodified into folders (+ optional .zip); Output Format and per-file splitting limits apply to Bundled Files only.",
-                "Switch to Bundled Files",
+                loc["conflict.rawpack_bundled"],
+                loc["conflict.fix_bundled"],
                 "use_bundled_files"));
         }
 
@@ -40,8 +49,8 @@ public static class ExportConflictChecker
             warnings.Add(new ProfileWarning(
                 "CONFLICT_SOFT_ENFORCEMENT_WITH_LIMITS",
                 "Warning",
-                "Per-file limits are set, but Limit Enforcement is 'SoftWarningsOnly' — files will NOT be split at those limits.",
-                "Switch to Strict",
+                loc["conflict.soft_with_limits"],
+                loc["conflict.fix_strict"],
                 "use_strict_enforcement"));
         }
 
@@ -55,8 +64,8 @@ public static class ExportConflictChecker
             warnings.Add(new ProfileWarning(
                 "CONFLICT_BY_FILE_COUNT_AND_LIMITS",
                 "Warning",
-                $"Split Mode is 'ByFileCount ({options.OutputFileCount})', but active strict per-file limits take precedence and decide splits first.",
-                "Switch to By Limits",
+                loc.Format("conflict.by_count_with_limits", options.OutputFileCount),
+                loc["conflict.fix_by_limits"],
                 "use_split_by_limits"));
         }
 
@@ -68,7 +77,7 @@ public static class ExportConflictChecker
             warnings.Add(new ProfileWarning(
                 "CONFLICT_BY_FOLDER_AND_SORT",
                 "Info",
-                $"Split Mode 'ByFolder' groups files by directory first; Sort Order '{options.SortOrder}' applies within each folder rather than globally."));
+                loc.Format("conflict.by_folder_sort", EnumLabel(options.SortOrder))));
         }
 
         // 5. KeepFoldersTogether combined with non-Path sort order
@@ -79,8 +88,8 @@ public static class ExportConflictChecker
             warnings.Add(new ProfileWarning(
                 "CONFLICT_KEEP_FOLDERS_AND_SORT",
                 "Info",
-                $"'Keep folders together' works best with 'ByPath' ordering (currently '{options.SortOrder}' interleaves folders).",
-                "Sort By Path",
+                loc.Format("conflict.keep_folders_sort", EnumLabel(options.SortOrder)),
+                loc["conflict.fix_sort_path"],
                 "sort_by_path"));
         }
 
@@ -94,8 +103,8 @@ public static class ExportConflictChecker
             warnings.Add(new ProfileWarning(
                 "CONFLICT_TREE_EXCEEDS_HALF_LIMIT",
                 "Warning",
-                $"Full inline tree (~{estimatedTreeLines:N0} lines) exceeds 50% of your {options.MaxLinesPerOutputFile.Value:N0}-line limit and will be offloaded to TREE.md.",
-                "Use Separate TREE.md",
+                loc.Format("conflict.tree_half_limit", estimatedTreeLines.ToString("N0"), options.MaxLinesPerOutputFile.Value.ToString("N0")),
+                loc["conflict.fix_separate_tree"],
                 "use_separate_tree"));
         }
 
@@ -106,8 +115,8 @@ public static class ExportConflictChecker
             warnings.Add(new ProfileWarning(
                 "CONFLICT_EXACT_SELECTION_MODE",
                 "Info",
-                "Exact list selection mode is active — new files added to disk will NOT be included automatically. Switch to Exclusion mode if you want new files included.",
-                "Switch to Exclusion Mode",
+                loc["conflict.exact_selection"],
+                loc["conflict.fix_exclusion_mode"],
                 "use_exclusion_selection_mode"));
         }
 
@@ -120,21 +129,22 @@ public static class ExportConflictChecker
         IReadOnlyCollection<string>? manualOverrides = null,
         IReadOnlyCollection<string>? cliOverrides = null)
     {
+        var loc = LocalizationService.Instance;
         bool hasPreset = activeProfile is { IsCustom: false };
-        string presetLabel = hasPreset ? $"Profile: {activeProfile!.Name}" : "Default";
+        string presetLabel = hasPreset ? loc.Format("eff.src_profile", activeProfile!.Name) : loc["eff.src_default"];
         var manual = manualOverrides ?? [];
         var cli = cliOverrides ?? [];
 
         string SourceOf(string key, bool differsFromDefault)
         {
-            if (cli.Contains(key)) return "CLI flag";
-            if (manual.Contains(key)) return "Manual";
+            if (cli.Contains(key)) return loc["eff.src_cli"];
+            if (manual.Contains(key)) return loc["eff.src_manual"];
             if (hasPreset) return presetLabel;
-            return differsFromDefault ? "Manual" : "Default";
+            return differsFromDefault ? loc["eff.src_manual"] : loc["eff.src_default"];
         }
 
-        var selectionDesc = "None (all matching files)";
-        var selectionSource = cli.Contains("selection") ? "CLI flag" : "Default";
+        var selectionDesc = loc["eff.val_none_all"];
+        var selectionSource = cli.Contains("selection") ? loc["eff.src_cli"] : loc["eff.src_default"];
         if (options.SelectionsByRoot is { Count: > 0 })
         {
             var activeStates = options.SelectionsByRoot.Values.Where(s => s.IsActive).ToList();
@@ -144,42 +154,42 @@ public static class ExportConflictChecker
                 if (isExact)
                 {
                     int exactCount = activeStates.Sum(s => s.ExactRelativePaths.Count);
-                    selectionDesc = $"Exact list mode ({exactCount} file(s))";
+                    selectionDesc = loc.Format("eff.val_exact_sel", exactCount);
                 }
                 else
                 {
                     int exCount = activeStates.Sum(s => s.ExcludedRelativePaths.Count);
                     int inCount = activeStates.Sum(s => s.IncludedRelativePaths.Count);
                     selectionDesc = inCount > 0
-                        ? $"Exclusion mode ({exCount} excluded, {inCount} included)"
-                        : $"Exclusion mode ({exCount} manual exclusion(s))";
+                        ? loc.Format("eff.val_excl_incl_sel", exCount, inCount)
+                        : loc.Format("eff.val_excl_sel", exCount);
                 }
-                if (!cli.Contains("selection")) selectionSource = "Manual";
+                if (!cli.Contains("selection")) selectionSource = loc["eff.src_manual"];
             }
         }
 
         return
         [
-            new("Profile", "Active Preset", hasPreset ? activeProfile!.Name : "None / Manual", hasPreset ? presetLabel : "Default"),
-            new("Selection", "Active File Selection", selectionDesc, selectionSource),
-            new("Exclusions", "Exclusion Packs", options.ActiveExclusionPackIds.Count > 0 ? string.Join(", ", options.ActiveExclusionPackIds) : "None", cli.Contains("packs") ? "CLI flag" : (options.ActiveExclusionPackIds.Count > 0 ? "Manual" : "Default")),
-            new("Delivery", "Delivery Mode", options.DeliveryMode.ToString(), SourceOf("deliveryMode", options.DeliveryMode != ExportDeliveryMode.BundledFiles)),
-            new("Format", "Output Format", options.DeliveryMode == ExportDeliveryMode.RawPack ? "(N/A — Raw Pack)" : options.Format.ToString(), SourceOf("outputFormat", options.Format != OutputFormat.PlainText)),
-            new("Format", "XML Schema", options.Format == OutputFormat.Xml ? options.XmlSchema.ToString() : "(N/A)", SourceOf("xmlSchema", options.XmlSchema != XmlSchemaKind.SimpleFileTags)),
-            new("Splitting", "Split Mode", options.SplitMode.ToString(), SourceOf("splitStrategy", options.SplitMode != SplitMode.ByFileCount)),
-            new("Splitting", "Limit Enforcement", options.LimitEnforcement.ToString(), SourceOf("limitEnforcement", options.LimitEnforcement != LimitEnforcementMode.Strict)),
-            new("Limits", "Max Lines / File", options.MaxLinesPerOutputFile?.ToString("N0") ?? "Unlimited", SourceOf("maxLinesPerOutputFile", options.MaxLinesPerOutputFile.HasValue)),
-            new("Limits", "Max Tokens / File", options.MaxTokensPerOutputFile?.ToString("N0") ?? "Unlimited", SourceOf("maxTokensPerOutputFile", options.MaxTokensPerOutputFile.HasValue)),
-            new("Limits", "Max Chars / File", options.MaxCharsPerOutputFile?.ToString("N0") ?? "Unlimited", SourceOf("maxCharsPerOutputFile", options.MaxCharsPerOutputFile.HasValue)),
-            new("Limits", "Max Size MB / File", options.MaxSizeMbPerOutputFile?.ToString("0.###") ?? "Unlimited", SourceOf("maxSizeMbPerOutputFile", options.MaxSizeMbPerOutputFile.HasValue)),
-            new("Ordering", "Sort Order", options.SortOrder.ToString(), SourceOf("defaultSortOrder", options.SortOrder != FileSortOrder.ByPath)),
-            new("Ordering", "Keep Folders Together", options.KeepFoldersTogether ? "Yes" : "No", SourceOf("keepFoldersTogether", options.KeepFoldersTogether)),
-            new("Tree", "Tree in Output", options.TreeInOutput.ToString(), SourceOf("treeInOutput", options.TreeInOutput != TreeInOutputMode.None)),
-            new("Markers", "File N of M Header", options.IncludeFileOfMHeader ? "On" : "Off", SourceOf("includeFileOfMHeader", options.IncludeFileOfMHeader)),
-            new("Markers", "END OF EXPORT Marker", options.IncludeEndMarker ? "On" : "Off", SourceOf("includeEndMarker", options.IncludeEndMarker)),
-            new("Markers", "Truncation Check Sentence", options.IncludeTruncationCheckText ? "On" : "Off", SourceOf("includeTruncationCheckText", options.IncludeTruncationCheckText)),
-            new("Naming", "Profile Tag in Filename", options.IncludeProfileTagInFilename ? "On" : "Off", SourceOf("includeProfileTagInFilename", options.IncludeProfileTagInFilename)),
-            new("Safety", "Skip Executable Scripts", options.SkipExecutableScripts ? "On" : "Off", SourceOf("skipExecutableScripts", options.SkipExecutableScripts))
+            new(loc["eff.cat_profile"], loc["eff.field_active_preset"], hasPreset ? activeProfile!.Name : loc["files.profile_none_name"], hasPreset ? presetLabel : loc["eff.src_default"]),
+            new(loc["eff.cat_selection"], loc["eff.field_active_selection"], selectionDesc, selectionSource),
+            new(loc["eff.cat_exclusions"], loc["eff.field_exclusion_packs"], options.ActiveExclusionPackIds.Count > 0 ? string.Join(", ", options.ActiveExclusionPackIds) : loc["eff.val_none"], cli.Contains("packs") ? loc["eff.src_cli"] : (options.ActiveExclusionPackIds.Count > 0 ? loc["eff.src_manual"] : loc["eff.src_default"])),
+            new(loc["eff.cat_delivery"], loc["files.delivery_mode"], EnumLabel(options.DeliveryMode), SourceOf("deliveryMode", options.DeliveryMode != ExportDeliveryMode.BundledFiles)),
+            new(loc["eff.cat_format"], loc["files.output_format"], options.DeliveryMode == ExportDeliveryMode.RawPack ? loc["eff.val_na_rawpack"] : EnumLabel(options.Format), SourceOf("outputFormat", options.Format != OutputFormat.PlainText)),
+            new(loc["eff.cat_format"], loc["files.xml_schema"], options.Format == OutputFormat.Xml ? EnumLabel(options.XmlSchema) : loc["eff.val_na"], SourceOf("xmlSchema", options.XmlSchema != XmlSchemaKind.SimpleFileTags)),
+            new(loc["eff.cat_splitting"], loc["files.split_mode"], EnumLabel(options.SplitMode), SourceOf("splitStrategy", options.SplitMode != SplitMode.ByFileCount)),
+            new(loc["eff.cat_splitting"], loc["files.limit_enforcement"], EnumLabel(options.LimitEnforcement), SourceOf("limitEnforcement", options.LimitEnforcement != LimitEnforcementMode.Strict)),
+            new(loc["eff.cat_limits"], loc["files.max_lines"], options.MaxLinesPerOutputFile.HasValue ? loc.FormatDigitsOrPlain(options.MaxLinesPerOutputFile.Value.ToString("N0")) : loc["eff.val_unlimited"], SourceOf("maxLinesPerOutputFile", options.MaxLinesPerOutputFile.HasValue)),
+            new(loc["eff.cat_limits"], loc["files.max_tokens"], options.MaxTokensPerOutputFile.HasValue ? loc.FormatDigitsOrPlain(options.MaxTokensPerOutputFile.Value.ToString("N0")) : loc["eff.val_unlimited"], SourceOf("maxTokensPerOutputFile", options.MaxTokensPerOutputFile.HasValue)),
+            new(loc["eff.cat_limits"], loc["files.max_chars"], options.MaxCharsPerOutputFile.HasValue ? loc.FormatDigitsOrPlain(options.MaxCharsPerOutputFile.Value.ToString("N0")) : loc["eff.val_unlimited"], SourceOf("maxCharsPerOutputFile", options.MaxCharsPerOutputFile.HasValue)),
+            new(loc["eff.cat_limits"], loc["files.max_output_mb_label"], options.MaxSizeMbPerOutputFile.HasValue ? loc.FormatDigitsOrPlain(options.MaxSizeMbPerOutputFile.Value.ToString("0.###")) : loc["eff.val_unlimited"], SourceOf("maxSizeMbPerOutputFile", options.MaxSizeMbPerOutputFile.HasValue)),
+            new(loc["eff.cat_ordering"], loc["files.file_ordering"], EnumLabel(options.SortOrder), SourceOf("defaultSortOrder", options.SortOrder != FileSortOrder.ByPath)),
+            new(loc["eff.cat_ordering"], loc["files.keep_folders"], options.KeepFoldersTogether ? loc["eff.val_yes"] : loc["eff.val_no"], SourceOf("keepFoldersTogether", options.KeepFoldersTogether)),
+            new(loc["eff.cat_tree"], loc["files.tree_in_output"], EnumLabel(options.TreeInOutput), SourceOf("treeInOutput", options.TreeInOutput != TreeInOutputMode.None)),
+            new(loc["eff.cat_markers"], loc["files.include_file_of_m"], options.IncludeFileOfMHeader ? loc["eff.val_on"] : loc["eff.val_off"], SourceOf("includeFileOfMHeader", options.IncludeFileOfMHeader)),
+            new(loc["eff.cat_markers"], loc["files.include_end_marker"], options.IncludeEndMarker ? loc["eff.val_on"] : loc["eff.val_off"], SourceOf("includeEndMarker", options.IncludeEndMarker)),
+            new(loc["eff.cat_markers"], loc["files.include_truncation_check"], options.IncludeTruncationCheckText ? loc["eff.val_on"] : loc["eff.val_off"], SourceOf("includeTruncationCheckText", options.IncludeTruncationCheckText)),
+            new(loc["eff.cat_naming"], loc["files.include_profile_tag"], options.IncludeProfileTagInFilename ? loc["eff.val_on"] : loc["eff.val_off"], SourceOf("includeProfileTagInFilename", options.IncludeProfileTagInFilename)),
+            new(loc["eff.cat_safety"], loc["files.skip_scripts"], options.SkipExecutableScripts ? loc["eff.val_on"] : loc["eff.val_off"], SourceOf("skipExecutableScripts", options.SkipExecutableScripts))
         ];
     }
 }

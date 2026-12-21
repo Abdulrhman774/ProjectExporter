@@ -1595,17 +1595,36 @@ try
             Assert(enPh.SetEquals(arPh), $"23a placeholder mismatch for '{k}': en=[{string.Join(",", enPh)}] vs ar=[{string.Join(",", arPh)}]");
         }
 
-        // 23b. Arabic CLDR plural rules (zero/one/two/few/many/other)
-        Assert(LocalizationService.GetPluralCategory(0, UiLanguage.Arabic) == "zero", "23b plural 0");
-        Assert(LocalizationService.GetPluralCategory(1, UiLanguage.Arabic) == "one", "23b plural 1");
-        Assert(LocalizationService.GetPluralCategory(2, UiLanguage.Arabic) == "two", "23b plural 2");
-        Assert(LocalizationService.GetPluralCategory(3, UiLanguage.Arabic) == "few", "23b plural 3");
-        Assert(LocalizationService.GetPluralCategory(10, UiLanguage.Arabic) == "few", "23b plural 10");
-        Assert(LocalizationService.GetPluralCategory(11, UiLanguage.Arabic) == "many", "23b plural 11");
-        Assert(LocalizationService.GetPluralCategory(99, UiLanguage.Arabic) == "many", "23b plural 99");
-        Assert(LocalizationService.GetPluralCategory(100, UiLanguage.Arabic) == "other", "23b plural 100");
+        // 23b. Arabic CLDR plural rules (0, 1, 2, 3, 10, 11, 99, 100, 101, 102, 111) + approved wording checks
+        var expectedExclusions = new (int N, string Cat, string Expected)[]
+        {
+            (0, "zero", "لا توجد استثناءات"),
+            (1, "one", "استثناء واحد"),
+            (2, "two", "استثناءان"),
+            (3, "few", "3 استثناءات"),
+            (10, "few", "10 استثناءات"),
+            (11, "many", "11 استثناءً"),
+            (99, "many", "99 استثناءً"),
+            (100, "other", "100 استثناء"),
+            (101, "other", "101 استثناء"),
+            (102, "other", "102 استثناء"),
+            (111, "many", "111 استثناءً")
+        };
+        foreach (var (n, cat, exp) in expectedExclusions)
+        {
+            Assert(LocalizationService.GetPluralCategory(n, UiLanguage.Arabic) == cat, $"23b plural cat for {n}");
+            var act = loc.FormatPlural("plural.exclusions", n, UiLanguage.Arabic);
+            Assert(act == exp, $"23b plural exclusions({n}): expected '{exp}', got '{act}'");
+        }
         Assert(loc.FormatPlural("plural.files", 2, UiLanguage.Arabic) == "ملفان", "23b Arabic dual 'ملفان'");
         Assert(loc.FormatPlural("plural.chats", 5, UiLanguage.Arabic).Contains("محادثات"), "23b Arabic few '5 محادثات'");
+
+        // Approved Arabic wording invariants
+        Assert(ar["app.title"] == "Project Exporter", "23b app.title keeps brand name");
+        Assert(ar["files.limit_enforcement"] == "إلزام الحدود" && ar["enum.enforcement_strict"] == "صارم" && ar["enum.enforcement_soft"] == "تحذير فقط", "23b limit enforcement wording");
+        Assert(ar["summary.wrapper_overhead"] == "الحجم الإضافي للوسوم والعناوين", "23b wrapper overhead wording");
+        Assert(ar["files.batch_helper_header"].Contains("مساعد توزيع الملفات على المحادثات"), "23b batch helper wording");
+        Assert(!ar.Values.Any(v => v.Contains("الملف التعريفي", StringComparison.Ordinal)), "23b ar.json must never use 'الملف التعريفي'");
 
         // 23c. User override file load + corrupt JSON .bak fallback
         var userLocDir = Path.Combine(tmpRoot, "user_locales");
@@ -1618,7 +1637,7 @@ try
         File.WriteAllText(Path.Combine(userLocDir, "ar.json"), "{ BROKEN LOCALE !!!");
         overrideLoc.ReloadLocales();
         Assert(File.Exists(Path.Combine(userLocDir, "ar.json.bak")) && !string.IsNullOrWhiteSpace(overrideLoc.LastLoadWarning), "23c corrupt ar.json creates .bak and warns");
-        Assert(overrideLoc["app.title"] == "مُصدِّر المشاريع", "23c corrupt ar.json falls back to bundled Arabic");
+        Assert(overrideLoc["app.title"] == "Project Exporter", "23c corrupt ar.json falls back to bundled Arabic");
 
         // 23d. Unicode LTR isolates + DigitStyle (UI only, never file content) + Pseudo-localization
         Assert(overrideLoc.IsolateLtr("src/app.ts") == "\u2066src/app.ts\u2069", "23d LRI/PDI isolate in RTL");
@@ -1684,12 +1703,57 @@ try
                mig10.UiLanguage == UiLanguage.English && mig10.DigitStyle == DigitStyle.Western && mig10.OutputLanguage == OutputLanguage.English,
             "23g v9->v10 migration + .pre-v10.bak");
 
-        // 23h. Hardcoded-literal check on 4a-localized Settings & ActionBar sections of MainWindow.xaml
+        // 23h. Project-wide XAML localization & bundled installer Arabic.isl checks
         var mwXaml = File.ReadAllText(Path.Combine(repoRoot, "MainWindow.xaml"));
         Assert(mwXaml.Contains("{loc:T settings.language_card}") && mwXaml.Contains("{loc:T nav.export_files}") && mwXaml.Contains("{loc:T btn.run_shortcut}"),
-            "23h MainWindow.xaml uses {loc:T ...} markup extension for 4a localized sections");
+            "23h MainWindow.xaml uses {loc:T ...}");
 
-        Console.WriteLine("[PASS] 23. Phase 4a Localization (en/ar key parity + placeholders, Arabic CLDR plurals, user override/.bak, LRI/PDI, DigitStyle, OutputLanguage, Arabic Calibration, v10 migration)");
+        foreach (var dlg in new[] { "AboutWindow.xaml", "PresetNameDialog.xaml", "PickFilesWindow.xaml", "CalibrationWindow.xaml" })
+        {
+            var dlgXaml = File.ReadAllText(Path.Combine(repoRoot, "Views", dlg));
+            Assert(dlgXaml.Contains("{loc:T "), $"23h Views/{dlg} uses {{loc:T ...}}");
+        }
+
+        var bundledIsl = Path.Combine(repoRoot, "installer", "Languages", "Arabic.isl");
+        var issText = File.ReadAllText(Path.Combine(repoRoot, "installer", "ProjectExporter.iss"));
+        Assert(File.Exists(bundledIsl) && issText.Contains(@"Languages\Arabic.isl") && !issText.Contains(@"C:\Program Files"),
+            "23h installer bundles Languages/Arabic.isl with relative path");
+
+        // 23i. All 19 UI enums have non-empty localized keys in BOTH en.json and ar.json
+        Type[] uiEnumTypes =
+        [
+            typeof(ExportDeliveryMode), typeof(SplitMode), typeof(LimitEnforcementMode), typeof(OutputFormat),
+            typeof(XmlSchemaKind), typeof(TreeInOutputMode), typeof(FileSortOrder), typeof(SecretProtectionMode),
+            typeof(ProfileReadingMode), typeof(InstructionPlacement), typeof(InstructionFileHandling),
+            typeof(GitFilterMode), typeof(StructureOutputMode), typeof(UiLanguage), typeof(OutputLanguage),
+            typeof(DigitStyle), typeof(TextSizePreset), typeof(TokenEstimatorKind), typeof(ChatGptPlan),
+            typeof(StructureTreePlacement)
+        ];
+        foreach (var et in uiEnumTypes)
+        {
+            foreach (var name in Enum.GetNames(et))
+            {
+                var k = $"enum.{et.Name}.{name}";
+                Assert(en.TryGetValue(k, out var enV) && !string.IsNullOrWhiteSpace(enV), $"23i missing en.json enum key: {k}");
+                Assert(ar.TryGetValue(k, out var arV) && !string.IsNullOrWhiteSpace(arV), $"23i missing ar.json enum key: {k}");
+            }
+        }
+
+        // 23j. Static check: MainWindow.xaml & ExportConflictChecker have no leftover hardcoded UI literals
+        foreach (var forbidden in new[]
+        {
+            "Text=\"Delivery Mode\"", "Text=\"Split Mode\"", "Text=\"Max Size MB / File\"",
+            "Text=\"Max Source Size (MB)\"", "Content=\"Calibrate...\"", "Content=\"Save to Profile\"",
+            "Content=\"Add Folder\"", "Text=\"Options &amp; Exclusions\"", "Text=\"Bundle Options\""
+        })
+        {
+            Assert(!mwXaml.Contains(forbidden, StringComparison.Ordinal), $"23j MainWindow.xaml still contains hardcoded literal: {forbidden}");
+        }
+        var conflictCs = File.ReadAllText(Path.Combine(repoRoot, "Services", "ExportConflictChecker.cs"));
+        Assert(conflictCs.Contains("LocalizationService.Instance") && !conflictCs.Contains("Switch to Bundled Files"),
+            "23j ExportConflictChecker uses LocalizationService keys instead of hardcoded English strings");
+
+        Console.WriteLine("[PASS] 23. Phase 4a/4b/4c Localization (en/ar parity, 11 Arabic plurals, all 20 UI enums, static literal scan, override/.bak, LRI/PDI, DigitStyle, OutputLanguage, Arabic Calibration, all dialogs + installer Arabic.isl)");
     }
 
     Console.WriteLine("\nALL 23 SELF-TEST SUITES PASSED!");

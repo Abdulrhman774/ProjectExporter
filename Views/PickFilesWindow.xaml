@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:models="clr-namespace:ProjectExporter.Models"
-        Title="Pick Files from Structure Tree"
+        xmlns:loc="clr-namespace:ProjectExporter.Converters"
+        Title="{loc:T pick.title}"
         Width="780"
         Height="620"
         MinWidth="560"
@@ -22,9 +23,9 @@
 
         <!-- Header -->
         <StackPanel Grid.Row="0" Margin="0,0,0,10">
-            <TextBlock Text="Pick Files from Project Tree" FontSize="{DynamicResource FontSizeSection}" FontWeight="SemiBold" />
-            <TextBlock Text="Check files or folders (tri-state), right-click to exclude a folder or extension, then send to Export Files."
-                       FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+            <TextBlock Text="{loc:T pick.header}" FontSize="{DynamicResource FontSizeSection}" FontWeight="SemiBold" />
+            <TextBlock Text="{loc:T pick.subtitle}"
+                       FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
         </StackPanel>
 
         <!-- Search & Bulk Actions -->
@@ -35,20 +36,20 @@
             </Grid.ColumnDefinitions>
             <Grid Grid.Column="0" Margin="0,0,10,0">
                 <TextBox x:Name="SearchBox" TextChanged="SearchBox_TextChanged" />
-                <TextBlock Text="Filter files or folders..." Foreground="{DynamicResource TextMutedBrush}"
+                <TextBlock Text="{loc:T pick.search_hint}" Foreground="{DynamicResource TextMutedBrush}"
                            FontSize="{DynamicResource FontSizeSmall}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0,0,0"
                            Visibility="{Binding Text, ElementName=SearchBox, Converter={StaticResource EmptyToVis}}" />
             </Grid>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button Content="Select All" Click="SelectAll_Click" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,0" />
-                <Button Content="Select None" Click="SelectNone_Click" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,0" />
-                <Button Content="Expand All" Click="ExpandAll_Click" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,0" />
-                <Button Content="Collapse All" Click="CollapseAll_Click" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" />
+                <Button Content="{loc:T btn.select_all}" Click="SelectAll_Click" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,0" />
+                <Button Content="{loc:T btn.select_none}" Click="SelectNone_Click" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,0" />
+                <Button Content="{loc:T btn.expand_all}" Click="ExpandAll_Click" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,0" />
+                <Button Content="{loc:T btn.collapse_all}" Click="CollapseAll_Click" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" />
             </StackPanel>
         </Grid>
 
-        <!-- Interactive Tri-State TreeView -->
-        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="8">
+        <!-- Interactive Tri-State TreeView (explicit LTR for paths) -->
+        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="8" FlowDirection="LeftToRight">
             <TreeView x:Name="FilesTreeView"
                       Background="Transparent"
                       BorderThickness="0"
@@ -66,8 +67,8 @@
                         <StackPanel Orientation="Horizontal" Margin="0,2" Tag="{Binding}">
                             <StackPanel.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="Exclude this folder" Click="ExcludeFolder_Click" />
-                                    <MenuItem Header="Exclude this extension" Click="ExcludeExtension_Click" />
+                                    <MenuItem Header="{loc:T pick.exclude_folder}" Click="ExcludeFolder_Click" />
+                                    <MenuItem Header="{loc:T pick.exclude_extension}" Click="ExcludeExtension_Click" />
                                 </ContextMenu>
                             </StackPanel.ContextMenu>
                             <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
@@ -107,8 +108,8 @@
             <TextBlock x:Name="SummaryText" Grid.Column="0" VerticalAlignment="Center" FontWeight="SemiBold"
                        Foreground="{DynamicResource AccentHoverBrush}" FontSize="{DynamicResource FontSizeSmall}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button Content="Cancel" IsCancel="True" MinWidth="84" Margin="0,0,8,0" />
-                <Button Content="Send Selection to Export Files" Style="{StaticResource PrimaryButtonStyle}"
+                <Button Content="{loc:T btn.cancel}" IsCancel="True" MinWidth="84" Margin="0,0,8,0" />
+                <Button Content="{loc:T btn.send_selection}" Style="{StaticResource PrimaryButtonStyle}"
                         Click="SendToExportFiles_Click" MinWidth="210" />
             </StackPanel>
         </Grid>

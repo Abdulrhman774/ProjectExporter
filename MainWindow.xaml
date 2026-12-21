@@ -111,8 +111,8 @@
                                 Background="{DynamicResource SuccessBgBrush}" BorderBrush="{DynamicResource SuccessBrush}"
                                 BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,10,0,0">
                             <StackPanel>
-                                <TextBlock Text="● WATCH MODE ACTIVE" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
-                                <Button Content="Stop Watching" Command="{Binding ToggleWatchCommand}" Margin="0,6,0,0" Padding="6,3" FontSize="11.5" />
+                                <TextBlock Text="{loc:T files.watch_active_pill}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                                <Button Content="{loc:T files.watch_stop}" Command="{Binding ToggleWatchCommand}" Margin="0,6,0,0" Padding="6,3" FontSize="11.5" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -120,10 +120,10 @@
 
                 <!-- Sidebar Footer: Quick Theme Switch + About -->
                 <StackPanel Grid.Row="3">
-                    <Button Command="{Binding CycleQuickThemeCommand}" Margin="0,0,0,6" Padding="8,6" ToolTip="Click to switch theme (see Settings -> Appearance for all swatches)">
+                    <Button Command="{Binding CycleQuickThemeCommand}" Margin="0,0,0,6" Padding="8,6" ToolTip="{loc:T nav.theme_tip}">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse Width="10" Height="10" Fill="{DynamicResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding CurrentThemeLabel, StringFormat=Theme: {0}}" FontSize="{DynamicResource FontSizeSmall}" />
+                            <TextBlock Text="{Binding CurrentThemeButtonText}" FontSize="{DynamicResource FontSizeSmall}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="HelpMenuBtn" Content="{loc:T nav.help}" Click="HelpMenu_Click" HorizontalContentAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" Padding="8,5" Margin="0,0,0,6">
@@ -166,7 +166,7 @@
                         <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="{Binding UndoBarMessage}" VerticalAlignment="Center" FontWeight="Medium" />
-                    <Button Grid.Column="1" Content="Undo (Ctrl+Z)" Style="{StaticResource PrimaryButtonStyle}"
+                    <Button Grid.Column="1" Content="{loc:T btn.undo}" Style="{StaticResource PrimaryButtonStyle}"
                             Command="{Binding UndoClearCommand}" Padding="12,4" FontSize="{DynamicResource FontSizeSmall}" Margin="10,0,0,0" />
                 </Grid>
             </Border>
@@ -228,7 +228,7 @@
                             BorderBrush="{DynamicResource AccentBrush}"
                             Padding="12,7"
                             Margin="0,0,0,10"
-                            ToolTip="Click to jump to the Target Model Profile card at the bottom">
+                            ToolTip="{loc:T files.compact_summary_tip}">
                         <TextBlock Text="{Binding FilesVm.CompactProfileSummary}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     </Button>
 
@@ -253,8 +253,8 @@
                     <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                         <StackPanel>
                             <Grid Margin="0,0,0,6">
-                                <TextBlock Text="Source Paths (drag &amp; drop, browse, or paste below)" Style="{StaticResource SectionHeaderStyle}" Margin="0" />
-                                <TextBlock Text="{Binding FilesVm.SourcePaths.Count, StringFormat={}{0} item(s)}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{loc:T files.source_paths}" Style="{StaticResource SectionHeaderStyle}" Margin="0" />
+                                <TextBlock Text="{Binding FilesVm.SourcePathsCountDisplay}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextMutedBrush}" />
                             </Grid>
 
                             <Grid>
@@ -281,20 +281,20 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                    <TextBlock Text="Drop folders or files here, or click Add Folder (Ctrl+O)" Foreground="{DynamicResource TextMutedBrush}"
+                                    <TextBlock Text="{loc:T files.drop_hint}" Foreground="{DynamicResource TextMutedBrush}"
                                                FontSize="{DynamicResource FontSizeSmall}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
                                                Visibility="{Binding FilesVm.SourcePaths.Count, Converter={StaticResource EmptyToVis}}" />
                                 </Grid>
 
                                 <StackPanel Grid.Column="2">
-                                    <Button Content="Add Folder" Command="{Binding AddFolderCommand}" Margin="0,0,0,6" Padding="8,5" FontSize="{DynamicResource FontSizeSmall}" />
-                                    <Button Content="Add File" Command="{Binding AddFilesCommand}" Margin="0,0,0,6" Padding="8,5" FontSize="{DynamicResource FontSizeSmall}" />
+                                    <Button Content="{loc:T btn.add_folder}" Command="{Binding AddFolderCommand}" Margin="0,0,0,6" Padding="8,5" FontSize="{DynamicResource FontSizeSmall}" />
+                                    <Button Content="{loc:T btn.add_file}" Command="{Binding AddFilesCommand}" Margin="0,0,0,6" Padding="8,5" FontSize="{DynamicResource FontSizeSmall}" />
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0" Content="Remove" Command="{Binding RemovePathCommand}" Padding="4,5" FontSize="{DynamicResource FontSizeSmall}" />
-                                        <Button Grid.Column="2" Content="✕" Command="{Binding ClearPathsCommand}" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" ToolTip="Clear all paths (with Undo)" />
+                                        <Button Grid.Column="0" Content="{loc:T btn.remove}" Command="{Binding RemovePathCommand}" Padding="4,5" FontSize="{DynamicResource FontSizeSmall}" />
+                                        <Button Grid.Column="2" Content="✕" Command="{Binding ClearPathsCommand}" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" ToolTip="{loc:T files.clear_paths_tip}" />
                                     </Grid>
                                 </StackPanel>
                             </Grid>
@@ -304,12 +304,12 @@
                                     <ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Grid Grid.Column="0">
-                                    <TextBox x:Name="FilesManualPathBox" Text="{Binding FilesVm.ManualPathText, UpdateSourceTrigger=PropertyChanged}" KeyDown="ManualPathBox_KeyDown" />
-                                    <TextBlock Text="Type or paste a folder/file path and press Enter..." Foreground="{DynamicResource TextMutedBrush}"
+                                    <TextBox x:Name="FilesManualPathBox" Text="{Binding FilesVm.ManualPathText, UpdateSourceTrigger=PropertyChanged}" KeyDown="ManualPathBox_KeyDown" FlowDirection="LeftToRight" />
+                                    <TextBlock Text="{loc:T files.manual_path_hint}" Foreground="{DynamicResource TextMutedBrush}"
                                                FontSize="{DynamicResource FontSizeSmall}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0,0,0"
                                                Visibility="{Binding Text, ElementName=FilesManualPathBox, Converter={StaticResource EmptyToVis}}" />
                                 </Grid>
-                                <Button Grid.Column="2" Content="Add Path" Command="{Binding AddManualPathCommand}" MinWidth="92" Padding="10,5" FontSize="{DynamicResource FontSizeSmall}" />
+                                <Button Grid.Column="2" Content="{loc:T btn.add_path}" Command="{Binding AddManualPathCommand}" MinWidth="92" Padding="10,5" FontSize="{DynamicResource FontSizeSmall}" />
                             </Grid>
                             <TextBlock Text="{Binding FilesVm.ManualPathError}" Foreground="{DynamicResource DangerBrush}" FontSize="12" Margin="2,4,0,0"
                                        TextWrapping="Wrap" Visibility="{Binding FilesVm.ManualPathError, Converter={StaticResource HasContentToVis}}" />
@@ -320,47 +320,47 @@
                     <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
-                                <TextBlock Text="Filters, Globs &amp; .gitignore" Style="{StaticResource SectionHeaderStyle}" Margin="0" />
-                                <CheckBox Content="Respect .gitignore (root, nested &amp; .git/info/exclude)" IsChecked="{Binding FilesVm.RespectGitIgnore}" HorizontalAlignment="Right" />
+                                <TextBlock Text="{loc:T files.filters_header}" Style="{StaticResource SectionHeaderStyle}" Margin="0" />
+                                <CheckBox Content="{loc:T files.respect_gitignore}" IsChecked="{Binding FilesVm.RespectGitIgnore}" HorizontalAlignment="Right" />
                             </Grid>
 
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="300" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="File Extensions" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
+                                <TextBlock Grid.Column="0" Text="{loc:T files.extensions}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0" />
                                 <Grid Grid.Column="2">
                                     <ComboBox x:Name="QuickExtensionCombo" ItemsSource="{Binding FilesVm.QuickExtensionOptions}"
                                               DisplayMemberPath="Label" SelectionChanged="QuickExtensionCombo_SelectionChanged"
                                               IsEnabled="{Binding IsRunning, Converter={StaticResource InvBool}}" />
-                                    <TextBlock Text="Quick add (ASP.NET &amp; Angular)..." Foreground="{DynamicResource TextMutedBrush}"
+                                    <TextBlock Text="{loc:T files.quick_ext_hint}" Foreground="{DynamicResource TextMutedBrush}"
                                                FontSize="{DynamicResource FontSizeSmall}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0,28,0"
                                                Visibility="{Binding SelectedItem, ElementName=QuickExtensionCombo, Converter={StaticResource EmptyToVis}}" />
                                 </Grid>
                             </Grid>
                             <controls:ChipInputControl Items="{Binding FilesVm.Extensions}" FieldLabel="Extensions" NormalizeAsExtension="True"
                                                        ItemsCleared="ChipControl_ItemsCleared"
-                                                       Placeholder="Type or paste comma-separated extensions (e.g. cs, ts, html)..." Margin="0,0,0,10" />
+                                                       Placeholder="{loc:T files.chip_placeholder_ext}" Margin="0,0,0,10" />
 
-                            <TextBlock Text="Excluded Directories (plain names or globs like **/generated/**)" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{loc:T files.excluded_dirs}" Style="{StaticResource FieldLabelStyle}" />
                             <controls:ChipInputControl Items="{Binding FilesVm.ExcludedDirectories}" FieldLabel="Excluded Directories"
                                                        ShowResetDefaultsButton="True" DefaultItems="{Binding FilesVm.DefaultExcludedDirectories}"
                                                        ItemsCleared="ChipControl_ItemsCleared"
-                                                       Placeholder="Type or paste folders/globs (Clear = empty, Defaults = built-in list)..." Margin="0,0,0,10" />
+                                                       Placeholder="{loc:T files.chip_placeholder_dirs}" Margin="0,0,0,10" />
 
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Excluded Files (globs: *.min.js, *.lock, *.map)" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{loc:T files.excluded_files}" Style="{StaticResource FieldLabelStyle}" />
                                     <controls:ChipInputControl Items="{Binding FilesVm.ExcludedFiles}" FieldLabel="Excluded Files"
-                                                               ItemsCleared="ChipControl_ItemsCleared" Placeholder="Add file name or glob..." />
+                                                               ItemsCleared="ChipControl_ItemsCleared" Placeholder="{loc:T files.chip_placeholder_files}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Include Only Paths Matching (optional globs)" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{loc:T files.include_globs}" Style="{StaticResource FieldLabelStyle}" />
                                     <controls:ChipInputControl Items="{Binding FilesVm.IncludeGlobs}" FieldLabel="Include Globs"
-                                                               ItemsCleared="ChipControl_ItemsCleared" Placeholder="e.g. src/**, **/*.service.ts..." />
+                                                               ItemsCleared="ChipControl_ItemsCleared" Placeholder="{loc:T files.chip_placeholder_include}" />
                                 </StackPanel>
                             </Grid>
 
@@ -371,9 +371,9 @@
                                 <WrapPanel VerticalAlignment="Center">
                                     <TextBlock Text="{Binding PackSuggestionsBannerText}" Foreground="{DynamicResource TextPrimaryBrush}"
                                                FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2,12,2" />
-                                    <Button Content="Apply" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ApplySuggestedPacksCommand}"
+                                    <Button Content="{loc:T btn.apply}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ApplySuggestedPacksCommand}"
                                             Padding="10,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,6,2" />
-                                    <Button Content="Dismiss" Command="{Binding DismissPackSuggestionsCommand}"
+                                    <Button Content="{loc:T btn.dismiss}" Command="{Binding DismissPackSuggestionsCommand}"
                                             Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,0,2" />
                                 </WrapPanel>
                             </Border>
@@ -381,14 +381,14 @@
                             <!-- COMPACT EXCLUSION PACKS SECTION (additive, safe root-anchored matching) -->
                             <Expander Header="{Binding FilesVm.ExclusionPacksHeaderSummary}" IsExpanded="False" Padding="10" Margin="0,10,0,0">
                                 <StackPanel Margin="0,6,0,0">
-                                    <TextBlock Text="Note: 'Respect .gitignore' already covers many build/cache folders. Ambiguous names (bin, build, dist, target, venv, logs, volumes) only match at the project root when confirmed by a marker file. Disabling a pack removes only its items and never touches your manual chips."
+                                    <TextBlock Text="{loc:T files.packs_note}"
                                                FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
 
                                     <WrapPanel Margin="0,0,0,8">
-                                        <Button Content="Open packs.json" Command="{Binding OpenPacksJsonCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
-                                        <Button Content="Reload packs" Command="{Binding ReloadPacksCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
-                                        <Button Content="Restore built-in" Command="{Binding RestoreBuiltInPacksCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
-                                        <Button Content="Clear active packs" Command="{Binding ClearExclusionPacksCommand}"
+                                        <Button Content="{loc:T btn.open_packs_json}" Command="{Binding OpenPacksJsonCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                        <Button Content="{loc:T btn.reload_packs}" Command="{Binding ReloadPacksCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                        <Button Content="{loc:T btn.restore_builtin}" Command="{Binding RestoreBuiltInPacksCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                        <Button Content="{loc:T btn.clear_active_packs}" Command="{Binding ClearExclusionPacksCommand}"
                                                 Visibility="{Binding FilesVm.HasActivePackChips, Converter={StaticResource BoolToVis}}"
                                                 Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
                                     </WrapPanel>
@@ -405,11 +405,10 @@
                                                         <StackPanel Orientation="Horizontal">
                                                             <CheckBox Content="{Binding Name}" IsChecked="{Binding IsEnabled, Mode=TwoWay}"
                                                                       FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                            <Button Content="Preview"
+                                                            <Button Content="{loc:T btn.preview}"
                                                                     Command="{Binding DataContext.PreviewPackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                     CommandParameter="{Binding}"
-                                                                    Padding="6,1" FontSize="11" VerticalAlignment="Center"
-                                                                    ToolTip="Calculate how many files &amp; KB this pack would exclude for the current roots before enabling it" />
+                                                                    Padding="6,1" FontSize="11" VerticalAlignment="Center" />
                                                         </StackPanel>
                                                         <TextBlock Text="{Binding PreviewText}" Visibility="{Binding HasPreviewText, Converter={StaticResource BoolToVis}}"
                                                                    FontSize="11" Foreground="{DynamicResource AccentHoverBrush}" Margin="0,3,0,0" />
@@ -421,7 +420,7 @@
 
                                     <!-- Active pack-tagged chips (read-only visual tags; never modifies manual chips) -->
                                     <StackPanel Visibility="{Binding FilesVm.HasActivePackChips, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
-                                        <TextBlock Text="Active pack entries (tagged by pack name):" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{loc:T files.active_pack_entries}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                         <ItemsControl ItemsSource="{Binding FilesVm.ActivePackTaggedChips}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -444,7 +443,7 @@
                     <!-- ==================== SINGLE SPLITTING, ORDERING, FORMAT & TREE PANEL ==================== -->
                     <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBlock Text="Splitting, Ordering, Format &amp; Tree" Style="{StaticResource SectionHeaderStyle}" />
+                            <TextBlock Text="{loc:T files.splitting_header}" Style="{StaticResource SectionHeaderStyle}" />
 
                             <!-- INLINE CONFLICT CHECKER WARNINGS (with one-click fixes, never silent overrides) -->
                             <ItemsControl ItemsSource="{Binding ConflictWarnings}" Visibility="{Binding HasConflictWarnings, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
@@ -468,27 +467,28 @@
 
                             <!-- Delivery Mode + Raw Pack Note -->
                             <WrapPanel Margin="0,0,0,8">
-                                <StackPanel Width="215" Margin="0,0,14,8">
+                                <StackPanel Width="230" Margin="0,0,14,8">
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                        <TextBlock Text="Delivery Mode" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                        <TextBlock Text="{loc:T files.delivery_mode}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                         <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.DeliveryModeNote}" />
                                         <Border Visibility="{Binding FilesVm.DeliveryModeBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                             <TextBlock Text="{Binding FilesVm.DeliveryModeBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                         </Border>
                                         <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="deliveryMode"
-                                                Visibility="{Binding FilesVm.IsDeliveryModeManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                Visibility="{Binding FilesVm.IsDeliveryModeManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                     </StackPanel>
-                                    <ComboBox ItemsSource="{Binding FilesVm.DeliveryModes}" SelectedItem="{Binding FilesVm.DeliveryMode}" ToolTip="{Binding FilesVm.DeliveryModeNote}" />
+                                    <ComboBox ItemsSource="{Binding FilesVm.DeliveryModes}" SelectedItem="{Binding FilesVm.DeliveryMode}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" ToolTip="{Binding FilesVm.DeliveryModeNote}" />
                                 </StackPanel>
 
-                                <CheckBox Content="Also write .zip next to Raw Pack" IsChecked="{Binding FilesVm.RawPackCreateZip}"
+                                <CheckBox Content="{loc:T files.raw_pack_zip}" IsChecked="{Binding FilesVm.RawPackCreateZip}"
                                           Visibility="{Binding FilesVm.IsRawPackDelivery, Converter={StaticResource BoolToVis}}"
                                           VerticalAlignment="Bottom" Margin="0,0,16,12" FontSize="{DynamicResource FontSizeSmall}" />
 
                                 <Border Visibility="{Binding FilesVm.IsRawPackDelivery, Converter={StaticResource BoolToVis}}"
                                         Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                         BorderThickness="1" CornerRadius="6" Padding="10,5" VerticalAlignment="Bottom" Margin="0,0,0,8">
-                                    <TextBlock Text="Raw Pack active — bundled-only splitting, format and wrapper controls below apply to Bundled Files only."
+                                    <TextBlock Text="{loc:T files.raw_pack_note}"
                                                Foreground="{DynamicResource TextSecondaryBrush}" FontSize="{DynamicResource FontSizeSmall}" TextWrapping="Wrap" />
                                 </Border>
                             </WrapPanel>
@@ -498,9 +498,9 @@
                                 <!-- Row 1: Split Mode, Limit Enforcement, File Count, Per-File Limits -->
                                 <WrapPanel Margin="0,0,0,8">
                                     <!-- Split Mode -->
-                                    <StackPanel Width="185" Margin="0,0,12,8">
+                                    <StackPanel Width="225" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Split Mode" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.split_mode}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="5,0,0,0" FontSize="11.5" ToolTip="{Binding FilesVm.SplitModeNote}" />
                                             <Border Visibility="{Binding FilesVm.SplitModeBadge, Converter={StaticResource HasContentToVis}}"
                                                     Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="6,0" Margin="6,0,0,0">
@@ -508,54 +508,62 @@
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="splitStrategy"
                                                     Visibility="{Binding FilesVm.IsSplitModeManual, Converter={StaticResource BoolToVis}}"
-                                                    Padding="4,0" Margin="4,0,0,0" FontSize="11" ToolTip="Restore profile default" />
+                                                    Padding="4,0" Margin="4,0,0,0" FontSize="11" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <ComboBox ItemsSource="{Binding FilesVm.SplitModes}" SelectedItem="{Binding FilesVm.SplitMode}" />
+                                        <ComboBox ItemsSource="{Binding FilesVm.SplitModes}" SelectedItem="{Binding FilesVm.SplitMode}"
+                                                  ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                     </StackPanel>
 
                                     <!-- Limit Enforcement -->
-                                    <StackPanel Width="185" Margin="0,0,12,8">
+                                    <StackPanel Width="210" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Limit Enforcement" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.limit_enforcement}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <Border Visibility="{Binding FilesVm.LimitEnforcementBadge, Converter={StaticResource HasContentToVis}}"
                                                     Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                 <TextBlock Text="{Binding FilesVm.LimitEnforcementBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="limitEnforcement"
                                                     Visibility="{Binding FilesVm.IsLimitEnforcementManual, Converter={StaticResource BoolToVis}}"
-                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
                                         <ComboBox ItemsSource="{Binding FilesVm.LimitEnforcementModes}" SelectedItem="{Binding FilesVm.LimitEnforcement}"
-                                                  ToolTip="Strict splits files to obey per-file limits; SoftWarningsOnly keeps bundles intact and shows warnings only." />
+                                                  ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                     </StackPanel>
 
                                     <!-- ByFileCount -->
-                                    <StackPanel Width="155" Margin="0,0,12,8" Visibility="{Binding FilesVm.IsSplitByCount, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="Number of Output Files" Style="{StaticResource FieldLabelStyle}" />
-                                        <TextBox Text="{Binding FilesVm.OutputFileCountText, UpdateSourceTrigger=PropertyChanged}" />
+                                    <StackPanel Width="170" Margin="0,0,12,8" Visibility="{Binding FilesVm.IsSplitByCount, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{loc:T files.output_file_count}" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding FilesVm.OutputFileCountText, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" />
                                         <TextBlock Text="{Binding FilesVm.OutputFileCountError}" Foreground="{DynamicResource DangerBrush}" FontSize="11"
                                                    Visibility="{Binding FilesVm.OutputFileCountError, Converter={StaticResource HasContentToVis}}" />
                                     </StackPanel>
 
                                     <!-- Max Lines / File -->
-                                    <StackPanel Width="175" Margin="0,0,12,8">
+                                    <StackPanel Width="180" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Max Lines / File" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.max_lines}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.MaxLinesNote}" />
                                             <Border Visibility="{Binding FilesVm.MaxLinesBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                 <TextBlock Text="{Binding FilesVm.MaxLinesBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="maxLinesPerOutputFile"
-                                                    Visibility="{Binding FilesVm.IsMaxLinesManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Visibility="{Binding FilesVm.IsMaxLinesManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <TextBox Text="{Binding FilesVm.MaxLinesPerOutputText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Empty = no limit; counts ALL lines including tree, headers &amp; fences" />
+                                        <TextBox Text="{Binding FilesVm.MaxLinesPerOutputText, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" />
                                         <TextBlock Text="{Binding FilesVm.MaxLinesError}" Foreground="{DynamicResource DangerBrush}" FontSize="11" Visibility="{Binding FilesVm.MaxLinesError, Converter={StaticResource HasContentToVis}}" />
                                     </StackPanel>
 
-                                    <!-- Max Tokens / File + Preset + Safety Margin -->
-                                    <StackPanel Width="315" Margin="0,0,12,8">
+                                    <!-- Token Budget Preset (separate labeled control) -->
+                                    <StackPanel Width="165" Margin="0,0,12,8">
+                                        <TextBlock Text="{loc:T files.token_preset_label}" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding FilesVm.TokenBudgetPresets}" SelectedItem="{Binding FilesVm.SelectedTokenBudgetPreset}"
+                                                  ToolTip="{loc:T tooltip.token_preset}" />
+                                    </StackPanel>
+
+                                    <!-- Max Tokens / File (separate labeled control) -->
+                                    <StackPanel Width="195" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Max Tokens / File" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.max_tokens}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.MaxTokensNote}" />
                                             <Border Visibility="{Binding FilesVm.MaxTokensBadge, Converter={StaticResource HasContentToVis}}"
                                                     Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
@@ -563,55 +571,54 @@
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="maxTokensPerOutputFile"
                                                     Visibility="{Binding FilesVm.IsMaxTokensManual, Converter={StaticResource BoolToVis}}"
-                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="120" /><ColumnDefinition Width="6" /><ColumnDefinition Width="105" /><ColumnDefinition Width="6" /><ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <ComboBox Grid.Column="0" ItemsSource="{Binding FilesVm.TokenBudgetPresets}" SelectedItem="{Binding FilesVm.SelectedTokenBudgetPreset}" ToolTip="Quick token budget presets" />
-                                            <TextBox Grid.Column="2" Text="{Binding FilesVm.MaxTokensPerFileText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Empty = no limit" />
-                                            <TextBox Grid.Column="4" Text="{Binding FilesVm.SafetyMarginPercent, UpdateSourceTrigger=PropertyChanged}" ToolTip="Safety margin % (default 20%)" />
-                                        </Grid>
-                                        <TextBlock Text="{Binding FilesVm.EffectiveTokenBudgetDisplay}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
+                                        <TextBox Text="{Binding FilesVm.MaxTokensPerFileText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:T tooltip.max_tokens}" FlowDirection="LeftToRight" />
+                                        <TextBlock Text="{Binding FilesVm.EffectiveTokenBudgetDisplay}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <!-- Safety Margin (%) (separate labeled control) -->
+                                    <StackPanel Width="140" Margin="0,0,12,8">
+                                        <TextBlock Text="{loc:T files.safety_margin_label}" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding FilesVm.SafetyMarginPercent, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:T tooltip.safety_margin}" FlowDirection="LeftToRight" />
                                     </StackPanel>
 
                                     <!-- Max Chars / File -->
-                                    <StackPanel Width="175" Margin="0,0,12,8">
+                                    <StackPanel Width="180" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Max Chars / File" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.max_chars}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.MaxCharsNote}" />
                                             <Border Visibility="{Binding FilesVm.MaxCharsBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                 <TextBlock Text="{Binding FilesVm.MaxCharsBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="maxCharsPerOutputFile"
-                                                    Visibility="{Binding FilesVm.IsMaxCharsManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Visibility="{Binding FilesVm.IsMaxCharsManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <TextBox Text="{Binding FilesVm.MaxCharsPerOutputText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Empty = no limit; counts total characters per output file" />
+                                        <TextBox Text="{Binding FilesVm.MaxCharsPerOutputText, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" />
                                         <TextBlock Text="{Binding FilesVm.MaxCharsError}" Foreground="{DynamicResource DangerBrush}" FontSize="11" Visibility="{Binding FilesVm.MaxCharsError, Converter={StaticResource HasContentToVis}}" />
                                     </StackPanel>
 
-                                    <!-- Max Size MB / File -->
-                                    <StackPanel Width="170" Margin="0,0,12,8">
+                                    <!-- Max Output File Size (MB) -->
+                                    <StackPanel Width="210" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Max Size MB / File" Style="{StaticResource FieldLabelStyle}" Margin="0" />
-                                            <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.MaxSizeMbNote}" />
+                                            <TextBlock Text="{loc:T files.max_output_mb_label}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{loc:T tooltip.max_output_mb}" />
                                             <Border Visibility="{Binding FilesVm.MaxSizeMbBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                 <TextBlock Text="{Binding FilesVm.MaxSizeMbBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="maxSizeMbPerOutputFile"
-                                                    Visibility="{Binding FilesVm.IsMaxSizeMbManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Visibility="{Binding FilesVm.IsMaxSizeMbManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <TextBox Text="{Binding FilesVm.MaxSizeMbPerOutputText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Empty = no limit; max output file size in MB" />
+                                        <TextBox Text="{Binding FilesVm.MaxSizeMbPerOutputText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:T tooltip.max_output_mb}" FlowDirection="LeftToRight" />
                                     </StackPanel>
                                 </WrapPanel>
 
                                 <!-- Row 2: Format, XML Schema, Tree in Output, Task Placement, Ordering -->
                                 <WrapPanel Margin="0,0,0,8">
                                     <!-- Output Format -->
-                                    <StackPanel Width="205" Margin="0,0,12,8">
+                                    <StackPanel Width="230" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Output Format" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.output_format}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="5,0,0,0" FontSize="11.5" ToolTip="{Binding FilesVm.OutputFormatNote}" />
                                             <Border Visibility="{Binding FilesVm.OutputFormatBadge, Converter={StaticResource HasContentToVis}}"
                                                     Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
@@ -619,44 +626,47 @@
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="outputFormat"
                                                     Visibility="{Binding FilesVm.IsOutputFormatManual, Converter={StaticResource BoolToVis}}"
-                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <ComboBox ItemsSource="{Binding FilesVm.OutputFormats}" SelectedItem="{Binding FilesVm.OutputFormat}" />
+                                        <ComboBox ItemsSource="{Binding FilesVm.OutputFormats}" SelectedItem="{Binding FilesVm.OutputFormat}"
+                                                  ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                     </StackPanel>
 
                                     <!-- XML Schema (when XML selected) -->
-                                    <StackPanel Width="200" Margin="0,0,12,8" Visibility="{Binding FilesVm.IsXmlFormat, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Width="230" Margin="0,0,12,8" Visibility="{Binding FilesVm.IsXmlFormat, Converter={StaticResource BoolToVis}}">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="XML Schema" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.xml_schema}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <Border Visibility="{Binding FilesVm.XmlSchemaBadge, Converter={StaticResource HasContentToVis}}"
                                                     Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                 <TextBlock Text="{Binding FilesVm.XmlSchemaBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="xmlSchema"
                                                     Visibility="{Binding FilesVm.IsXmlSchemaManual, Converter={StaticResource BoolToVis}}"
-                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <ComboBox ItemsSource="{Binding FilesVm.XmlSchemas}" SelectedItem="{Binding FilesVm.XmlSchema}" />
+                                        <ComboBox ItemsSource="{Binding FilesVm.XmlSchemas}" SelectedItem="{Binding FilesVm.XmlSchema}"
+                                                  ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                     </StackPanel>
 
-                                    <!-- Single Tree in Output setting (replaces deprecated Tree Placement) -->
-                                    <StackPanel Width="230" Margin="0,0,12,8">
+                                    <!-- Single Tree in Output setting -->
+                                    <StackPanel Width="255" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Tree in Output" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.tree_in_output}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.TreeInOutputNote}" />
                                             <Border Visibility="{Binding FilesVm.TreeInOutputBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                 <TextBlock Text="{Binding FilesVm.TreeInOutputBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="treeInOutput"
-                                                    Visibility="{Binding FilesVm.IsTreeInOutputManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Visibility="{Binding FilesVm.IsTreeInOutputManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <ComboBox ItemsSource="{Binding FilesVm.TreeInOutputModes}" SelectedItem="{Binding FilesVm.TreeInOutput}" ToolTip="{Binding FilesVm.TreeInOutputNote}" />
+                                        <ComboBox ItemsSource="{Binding FilesVm.TreeInOutputModes}" SelectedItem="{Binding FilesVm.TreeInOutput}"
+                                                  ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" ToolTip="{Binding FilesVm.TreeInOutputNote}" />
                                     </StackPanel>
 
                                     <!-- Instruction Placement -->
-                                    <StackPanel Width="190" Margin="0,0,12,8">
+                                    <StackPanel Width="225" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Task Placement" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.task_placement}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="5,0,0,0" FontSize="11.5" ToolTip="{Binding FilesVm.InstructionPlacementNote}" />
                                             <Border Visibility="{Binding FilesVm.InstructionPlacementBadge, Converter={StaticResource HasContentToVis}}"
                                                     Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
@@ -664,124 +674,125 @@
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="instructionPlacement"
                                                     Visibility="{Binding FilesVm.IsInstructionPlacementManual, Converter={StaticResource BoolToVis}}"
-                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <ComboBox ItemsSource="{Binding FilesVm.InstructionPlacements}" SelectedItem="{Binding FilesVm.InstructionPlacement}" />
+                                        <ComboBox ItemsSource="{Binding FilesVm.InstructionPlacements}" SelectedItem="{Binding FilesVm.InstructionPlacement}"
+                                                  ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                     </StackPanel>
 
                                     <!-- Sort Order (with auto/manual badge + reset) -->
-                                    <StackPanel Width="185" Margin="0,0,12,8">
+                                    <StackPanel Width="210" Margin="0,0,12,8">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="File Ordering" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                            <TextBlock Text="{loc:T files.file_ordering}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                             <Border Visibility="{Binding FilesVm.SortOrderBadge, Converter={StaticResource HasContentToVis}}"
                                                     Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                 <TextBlock Text="{Binding FilesVm.SortOrderBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                             </Border>
                                             <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="defaultSortOrder"
                                                     Visibility="{Binding FilesVm.IsSortOrderManual, Converter={StaticResource BoolToVis}}"
-                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="Restore profile default" />
+                                                    Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                         </StackPanel>
-                                        <ComboBox ItemsSource="{Binding FilesVm.SortOrders}" SelectedItem="{Binding FilesVm.SortOrder}" />
+                                        <ComboBox ItemsSource="{Binding FilesVm.SortOrders}" SelectedItem="{Binding FilesVm.SortOrder}"
+                                                  ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                     </StackPanel>
                                 </WrapPanel>
 
                                 <!-- Bundled-only wrapper & marker toggles -->
                                 <WrapPanel Margin="0,0,0,8">
-                                    <CheckBox Content="Keep folders together when possible" IsChecked="{Binding FilesVm.KeepFoldersTogether}" Margin="0,0,16,6" />
-                                    <CheckBox Content="Include 'File N of M' header" IsChecked="{Binding FilesVm.IncludeFileOfMHeader}" Margin="0,0,16,6" />
+                                    <CheckBox Content="{loc:T files.keep_folders}" IsChecked="{Binding FilesVm.KeepFoldersTogether}" Margin="0,0,16,6" />
+                                    <CheckBox Content="{loc:T files.include_file_of_m}" IsChecked="{Binding FilesVm.IncludeFileOfMHeader}" Margin="0,0,16,6" />
                                     <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
-                                        <CheckBox Content="Append END OF EXPORT marker" IsChecked="{Binding FilesVm.IncludeEndMarker}" ToolTip="{Binding FilesVm.IncludeEndMarkerNote}" />
+                                        <CheckBox Content="{loc:T files.include_end_marker}" IsChecked="{Binding FilesVm.IncludeEndMarker}" ToolTip="{Binding FilesVm.IncludeEndMarkerNote}" />
                                         <Border Visibility="{Binding FilesVm.IncludeEndMarkerBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="4,0,0,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding FilesVm.IncludeEndMarkerBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                         </Border>
                                         <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="includeEndMarker"
-                                                Visibility="{Binding FilesVm.IsIncludeEndMarkerManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" />
+                                                Visibility="{Binding FilesVm.IsIncludeEndMarkerManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
-                                        <CheckBox Content="Add truncation check sentence to Task" IsChecked="{Binding FilesVm.IncludeTruncationCheckText}" ToolTip="{Binding FilesVm.IncludeTruncationCheckNote}" />
+                                        <CheckBox Content="{loc:T files.include_truncation_check}" IsChecked="{Binding FilesVm.IncludeTruncationCheckText}" ToolTip="{Binding FilesVm.IncludeTruncationCheckNote}" />
                                         <Border Visibility="{Binding FilesVm.IncludeTruncationCheckBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="4,0,0,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding FilesVm.IncludeTruncationCheckBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                         </Border>
                                         <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="includeTruncationCheckText"
-                                                Visibility="{Binding FilesVm.IsIncludeTruncationCheckManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" />
+                                                Visibility="{Binding FilesVm.IsIncludeTruncationCheckManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                     </StackPanel>
-                                    <CheckBox Content="Lean Markdown headers (### path)" IsChecked="{Binding FilesVm.LeanMarkdownHeaders}" Margin="0,0,16,6" />
-                                    <CheckBox Content="Single-user-message task style" IsChecked="{Binding FilesVm.SingleUserMessageTaskStyle}" Margin="0,0,16,6"
-                                              ToolTip="Keep instructions and task inside the main message with no system-prompt section." />
+                                    <CheckBox Content="{loc:T files.lean_markdown}" IsChecked="{Binding FilesVm.LeanMarkdownHeaders}" Margin="0,0,16,6" />
+                                    <CheckBox Content="{loc:T files.single_user_msg}" IsChecked="{Binding FilesVm.SingleUserMessageTaskStyle}" Margin="0,0,16,6" />
                                 </WrapPanel>
                             </StackPanel>
 
                             <!-- Shared Toggles (apply to both Bundled Files and Raw Pack) -->
                             <WrapPanel Margin="0,0,0,10">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
-                                    <CheckBox Content="Include profile tag in filename" IsChecked="{Binding FilesVm.IncludeProfileTagInFilename}" />
+                                    <CheckBox Content="{loc:T files.include_profile_tag}" IsChecked="{Binding FilesVm.IncludeProfileTagInFilename}" />
                                     <Border Visibility="{Binding FilesVm.IncludeProfileTagBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="4,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding FilesVm.IncludeProfileTagBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                     </Border>
                                     <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="includeProfileTagInFilename"
-                                            Visibility="{Binding FilesVm.IsIncludeProfileTagManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" />
+                                            Visibility="{Binding FilesVm.IsIncludeProfileTagManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
-                                    <CheckBox Content="Skip executable/script files" IsChecked="{Binding FilesVm.SkipExecutableScripts}" ToolTip="Exclude .exe, .dll, .sh, .bat, .ps1, .cmd and similar script/binary files" />
+                                    <CheckBox Content="{loc:T files.skip_scripts}" IsChecked="{Binding FilesVm.SkipExecutableScripts}" />
                                     <Border Visibility="{Binding FilesVm.SkipScriptsBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="4,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding FilesVm.SkipScriptsBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                     </Border>
                                     <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="skipExecutableScripts"
-                                            Visibility="{Binding FilesVm.IsSkipScriptsManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" />
+                                            Visibility="{Binding FilesVm.IsSkipScriptsManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
-                                    <CheckBox Content="Write MANIFEST.md index" IsChecked="{Binding FilesVm.WriteManifestFile}" ToolTip="Write a MANIFEST.md table mapping every exported file to its output bundle" />
+                                    <CheckBox Content="{loc:T files.write_manifest}" IsChecked="{Binding FilesVm.WriteManifestFile}" />
                                     <Border Visibility="{Binding FilesVm.WriteManifestBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="4,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding FilesVm.WriteManifestBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                     </Border>
                                     <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="writeManifestFile"
-                                            Visibility="{Binding FilesVm.IsWriteManifestManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" />
+                                            Visibility="{Binding FilesVm.IsWriteManifestManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                 </StackPanel>
                             </WrapPanel>
 
                             <!-- Chat Planning Hints (visually separated, INFO ONLY — never alters output layout) -->
                             <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
                                 <StackPanel>
-                                    <TextBlock Text="Chat Planning Hints (info only — never splits or rearranges your flat output files)" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <TextBlock Text="{loc:T files.chat_hints_header}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" Margin="0,0,0,6" />
                                     <WrapPanel>
-                                        <StackPanel Width="205" Margin="0,0,12,4">
+                                        <StackPanel Width="210" Margin="0,0,12,4">
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                <TextBlock Text="Max Files / Chat" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                                <TextBlock Text="{loc:T files.max_files_chat}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                                 <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.MaxFilesPerChatNote}" />
                                                 <Border Visibility="{Binding FilesVm.MaxFilesPerChatBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                     <TextBlock Text="{Binding FilesVm.MaxFilesPerChatBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                                 </Border>
                                                 <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="maxFilesPerChat"
-                                                        Visibility="{Binding FilesVm.IsMaxFilesPerChatManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" />
+                                                        Visibility="{Binding FilesVm.IsMaxFilesPerChatManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                             </StackPanel>
-                                            <TextBox Text="{Binding FilesVm.MaxFilesPerChatText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional info hint only" />
+                                            <TextBox Text="{Binding FilesVm.MaxFilesPerChatText, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" />
                                         </StackPanel>
 
-                                        <StackPanel Width="205" Margin="0,0,12,4">
+                                        <StackPanel Width="210" Margin="0,0,12,4">
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                <TextBlock Text="Max Total KB / Chat" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                                <TextBlock Text="{loc:T files.max_kb_chat}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                                 <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.MaxTotalKbPerChatNote}" />
                                                 <Border Visibility="{Binding FilesVm.MaxTotalKbPerChatBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                     <TextBlock Text="{Binding FilesVm.MaxTotalKbPerChatBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                                 </Border>
                                                 <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="maxTotalKbPerChat"
-                                                        Visibility="{Binding FilesVm.IsMaxTotalKbPerChatManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" />
+                                                        Visibility="{Binding FilesVm.IsMaxTotalKbPerChatManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                             </StackPanel>
-                                            <TextBox Text="{Binding FilesVm.MaxTotalKbPerChatText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional info hint — estimates chats &amp; powers Batch Helper" />
+                                            <TextBox Text="{Binding FilesVm.MaxTotalKbPerChatText, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" />
                                             <TextBlock Text="{Binding FilesVm.MaxTotalKbPerChatError}" Foreground="{DynamicResource DangerBrush}" FontSize="11" Visibility="{Binding FilesVm.MaxTotalKbPerChatError, Converter={StaticResource HasContentToVis}}" />
                                         </StackPanel>
 
-                                        <StackPanel Width="210" Margin="0,0,12,4">
+                                        <StackPanel Width="220" Margin="0,0,12,4">
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                <TextBlock Text="Max Total Tokens / Chat" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                                <TextBlock Text="{loc:T files.max_tokens_chat}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                                 <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.MaxTotalTokensPerChatNote}" />
                                                 <Border Visibility="{Binding FilesVm.MaxTotalTokensPerChatBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                                     <TextBlock Text="{Binding FilesVm.MaxTotalTokensPerChatBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                                 </Border>
                                                 <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="maxTotalTokensPerChat"
-                                                        Visibility="{Binding FilesVm.IsMaxTotalTokensPerChatManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" />
+                                                        Visibility="{Binding FilesVm.IsMaxTotalTokensPerChatManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                             </StackPanel>
-                                            <TextBox Text="{Binding FilesVm.MaxTotalTokensPerChatText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional info hint — estimates chats by total tokens" />
+                                            <TextBox Text="{Binding FilesVm.MaxTotalTokensPerChatText, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" />
                                             <TextBlock Text="{Binding FilesVm.MaxTotalTokensPerChatError}" Foreground="{DynamicResource DangerBrush}" FontSize="11" Visibility="{Binding FilesVm.MaxTotalTokensPerChatError, Converter={StaticResource HasContentToVis}}" />
                                         </StackPanel>
                                     </WrapPanel>
@@ -791,31 +802,32 @@
                             <!-- Scanning, Secrets & Output Location -->
                             <WrapPanel Margin="0,0,0,8">
                                 <!-- Secrets Protection -->
-                                <StackPanel Width="210" Margin="0,0,12,8">
-                                    <TextBlock Text="Secrets Protection" Style="{StaticResource FieldLabelStyle}" />
-                                    <ComboBox ItemsSource="{Binding FilesVm.SecretModes}" SelectedItem="{Binding FilesVm.SecretMode}" />
+                                <StackPanel Width="260" Margin="0,0,12,8">
+                                    <TextBlock Text="{loc:T files.secrets_protection}" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox ItemsSource="{Binding FilesVm.SecretModes}" SelectedItem="{Binding FilesVm.SecretMode}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                 </StackPanel>
 
                                 <!-- Max Depth -->
-                                <StackPanel Width="175" Margin="0,0,12,8">
-                                    <TextBlock Text="Max Depth" Style="{StaticResource FieldLabelStyle}" />
+                                <StackPanel Width="180" Margin="0,0,12,8">
+                                    <TextBlock Text="{loc:T files.max_depth}" Style="{StaticResource FieldLabelStyle}" />
                                     <StackPanel Orientation="Horizontal">
                                         <TextBox Width="65" Text="{Binding FilesVm.MaxDepthText, UpdateSourceTrigger=PropertyChanged}"
-                                                 IsEnabled="{Binding FilesVm.UnlimitedDepth, Converter={StaticResource InvBool}}" />
-                                        <CheckBox Content="Unlimited" IsChecked="{Binding FilesVm.UnlimitedDepth}" Margin="8,0,0,0" />
+                                                 IsEnabled="{Binding FilesVm.UnlimitedDepth, Converter={StaticResource InvBool}}" FlowDirection="LeftToRight" />
+                                        <CheckBox Content="{loc:T files.unlimited}" IsChecked="{Binding FilesVm.UnlimitedDepth}" Margin="8,0,0,0" />
                                     </StackPanel>
                                 </StackPanel>
 
-                                <!-- Max Source Size -->
-                                <StackPanel Width="150" Margin="0,0,12,8">
-                                    <TextBlock Text="Max Source Size (MB)" Style="{StaticResource FieldLabelStyle}" />
-                                    <TextBox Text="{Binding FilesVm.MaxFileSizeMbText, UpdateSourceTrigger=PropertyChanged}" />
+                                <!-- Max Source File Size to Read (MB) -->
+                                <StackPanel Width="230" Margin="0,0,12,8">
+                                    <TextBlock Text="{loc:T files.max_source_mb_label}" Style="{StaticResource FieldLabelStyle}" ToolTip="{loc:T tooltip.max_source_mb}" />
+                                    <TextBox Text="{Binding FilesVm.MaxFileSizeMbText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:T tooltip.max_source_mb}" FlowDirection="LeftToRight" />
                                 </StackPanel>
 
                                 <!-- Output Prefix -->
-                                <StackPanel Width="165" Margin="0,0,12,8">
-                                    <TextBlock Text="Output File Prefix" Style="{StaticResource FieldLabelStyle}" />
-                                    <TextBox Text="{Binding FilesVm.OutputPrefix, UpdateSourceTrigger=PropertyChanged}" />
+                                <StackPanel Width="175" Margin="0,0,12,8">
+                                    <TextBlock Text="{loc:T files.output_prefix}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding FilesVm.OutputPrefix, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" />
                                 </StackPanel>
                             </WrapPanel>
 
@@ -832,56 +844,57 @@
                     </Border>
 
                     <!-- ADVANCED COLLAPSIBLE OPTIONS -->
-                    <Expander Header="Advanced: Cleanup / Minify, Metadata, Noise, Git &amp; Watch Mode" Padding="12" Margin="0,0,0,12" IsExpanded="False">
+                    <Expander Header="{loc:T files.advanced_header}" Padding="12" Margin="0,0,0,12" IsExpanded="False">
                         <StackPanel Margin="0,8,0,0">
-                            <TextBlock Text="Minify / Cleanup (default OFF)" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                            <TextBlock Text="{loc:T files.cleanup_header}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                             <WrapPanel Margin="0,0,0,10">
-                                <CheckBox Content="Remove blank lines" IsChecked="{Binding FilesVm.RemoveBlankLines}" Margin="0,0,16,6" />
-                                <CheckBox Content="Collapse multiple blank lines" IsChecked="{Binding FilesVm.CollapseBlankLines}" Margin="0,0,16,6" />
-                                <CheckBox Content="Trim trailing whitespace" IsChecked="{Binding FilesVm.TrimTrailingWhitespace}" Margin="0,0,16,6" />
-                                <CheckBox Content="Strip comments (conservative)" IsChecked="{Binding FilesVm.StripComments}" Margin="0,0,16,6" />
-                                <CheckBox Content="Normalize line endings (LF)" IsChecked="{Binding FilesVm.NormalizeLineEndings}" Margin="0,0,16,6" />
-                                <CheckBox Content="Convert tabs to spaces" IsChecked="{Binding FilesVm.ConvertTabsToSpaces}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.remove_blank_lines}" IsChecked="{Binding FilesVm.RemoveBlankLines}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.collapse_blank_lines}" IsChecked="{Binding FilesVm.CollapseBlankLines}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.trim_trailing}" IsChecked="{Binding FilesVm.TrimTrailingWhitespace}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.strip_comments}" IsChecked="{Binding FilesVm.StripComments}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.normalize_lf}" IsChecked="{Binding FilesVm.NormalizeLineEndings}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.tabs_to_spaces}" IsChecked="{Binding FilesVm.ConvertTabsToSpaces}" Margin="0,0,16,6" />
                             </WrapPanel>
 
-                            <TextBlock Text="Header Metadata &amp; Paths" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                            <TextBlock Text="{loc:T files.metadata_header}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                             <WrapPanel Margin="0,0,0,10">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
-                                    <CheckBox Content="Relative paths" IsChecked="{Binding FilesVm.UseRelativePaths}" ToolTip="{Binding FilesVm.UseRelativePathsNote}" />
+                                    <CheckBox Content="{loc:T files.relative_paths}" IsChecked="{Binding FilesVm.UseRelativePaths}" ToolTip="{Binding FilesVm.UseRelativePathsNote}" />
                                     <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="useRelativePaths"
-                                            Visibility="{Binding FilesVm.IsUseRelativePathsManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="4,0,0,0" FontSize="11" />
+                                            Visibility="{Binding FilesVm.IsUseRelativePathsManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="4,0,0,0" FontSize="11" ToolTip="{loc:T files.restore_field_tip}" />
                                 </StackPanel>
-                                <CheckBox Content="Line numbers" IsChecked="{Binding FilesVm.IncludeLineNumbers}" Margin="0,0,16,6" />
-                                <CheckBox Content="File size" IsChecked="{Binding FilesVm.MetaSize}" Margin="0,0,16,6" />
-                                <CheckBox Content="Line count" IsChecked="{Binding FilesVm.MetaLines}" Margin="0,0,16,6" />
-                                <CheckBox Content="Est. tokens" IsChecked="{Binding FilesVm.MetaTokens}" Margin="0,0,16,6" />
-                                <CheckBox Content="Last modified" IsChecked="{Binding FilesVm.MetaLastModified}" Margin="0,0,16,6" />
-                                <CheckBox Content="SHA-256" IsChecked="{Binding FilesVm.MetaSha256}" Margin="0,0,16,6" />
-                                <CheckBox Content="Warn on repo instruction files" IsChecked="{Binding FilesVm.WarnOnInstructionFiles}" ToolTip="{Binding FilesVm.WarnOnInstructionFilesNote}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.line_numbers}" IsChecked="{Binding FilesVm.IncludeLineNumbers}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.file_size}" IsChecked="{Binding FilesVm.MetaSize}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.line_count}" IsChecked="{Binding FilesVm.MetaLines}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.est_tokens}" IsChecked="{Binding FilesVm.MetaTokens}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.last_modified}" IsChecked="{Binding FilesVm.MetaLastModified}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.sha256}" IsChecked="{Binding FilesVm.MetaSha256}" Margin="0,0,16,6" />
+                                <CheckBox Content="{loc:T files.warn_instr_files}" IsChecked="{Binding FilesVm.WarnOnInstructionFiles}" ToolTip="{Binding FilesVm.WarnOnInstructionFilesNote}" Margin="0,0,16,6" />
                             </WrapPanel>
 
-                            <TextBlock Text="Duplicate, Noise &amp; Incremental" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                            <TextBlock Text="{loc:T files.noise_header}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                             <WrapPanel Margin="0,0,0,10">
-                                <CheckBox Content="Deduplicate identical files (SHA-256)" IsChecked="{Binding FilesVm.DeduplicateByHash}" Margin="0,0,18,6" />
-                                <CheckBox Content="Skip minified / auto-generated files" IsChecked="{Binding FilesVm.SkipMinifiedOrGenerated}" Margin="0,0,18,6" />
-                                <CheckBox Content="Re-export only if changed (cache)" IsChecked="{Binding FilesVm.SkipIfUnchanged}" Margin="0,0,18,6" />
+                                <CheckBox Content="{loc:T files.dedupe_hash}" IsChecked="{Binding FilesVm.DeduplicateByHash}" Margin="0,0,18,6" />
+                                <CheckBox Content="{loc:T files.skip_minified}" IsChecked="{Binding FilesVm.SkipMinifiedOrGenerated}" Margin="0,0,18,6" />
+                                <CheckBox Content="{loc:T files.skip_unchanged}" IsChecked="{Binding FilesVm.SkipIfUnchanged}" Margin="0,0,18,6" />
                             </WrapPanel>
 
-                            <TextBlock Text="Git Integration (requires git.exe on PATH)" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                            <TextBlock Text="{loc:T files.git_header}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                             <WrapPanel Margin="0,0,0,10">
-                                <ComboBox ItemsSource="{Binding FilesVm.GitFilterModes}" SelectedItem="{Binding FilesVm.GitFilterMode}" Width="165" Margin="0,0,10,6" />
-                                <TextBox Text="{Binding FilesVm.GitSinceRef, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,0,10,6"
-                                         Visibility="{Binding FilesVm.IsGitSinceRef, Converter={StaticResource BoolToVis}}" ToolTip="Commit or branch ref" />
-                                <TextBox Text="{Binding FilesVm.GitLastNCommitsText, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,6"
-                                         Visibility="{Binding FilesVm.IsGitLastN, Converter={StaticResource BoolToVis}}" ToolTip="Number of commits" />
-                                <CheckBox Content="Include git diff" IsChecked="{Binding FilesVm.IncludeGitDiff}" Margin="0,0,14,6" />
-                                <CheckBox Content="Separate diff file" IsChecked="{Binding FilesVm.GitDiffSeparateFile}" IsEnabled="{Binding FilesVm.IncludeGitDiff}" Margin="0,0,0,6" />
+                                <ComboBox ItemsSource="{Binding FilesVm.GitFilterModes}" SelectedItem="{Binding FilesVm.GitFilterMode}"
+                                          ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" Width="210" Margin="0,0,10,6" />
+                                <TextBox Text="{Binding FilesVm.GitSinceRef, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,0,10,6" FlowDirection="LeftToRight"
+                                         Visibility="{Binding FilesVm.IsGitSinceRef, Converter={StaticResource BoolToVis}}" />
+                                <TextBox Text="{Binding FilesVm.GitLastNCommitsText, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,6" FlowDirection="LeftToRight"
+                                         Visibility="{Binding FilesVm.IsGitLastN, Converter={StaticResource BoolToVis}}" />
+                                <CheckBox Content="{loc:T files.include_git_diff}" IsChecked="{Binding FilesVm.IncludeGitDiff}" Margin="0,0,14,6" />
+                                <CheckBox Content="{loc:T files.separate_diff_file}" IsChecked="{Binding FilesVm.GitDiffSeparateFile}" IsEnabled="{Binding FilesVm.IncludeGitDiff}" Margin="0,0,0,6" />
                             </WrapPanel>
 
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="{Binding WatchButtonText}" Command="{Binding ToggleWatchCommand}" Padding="12,5" FontSize="{DynamicResource FontSizeSmall}" />
-                                <TextBlock Text="Automatically re-exports on file save (1.2s debounce)." Foreground="{DynamicResource TextMutedBrush}"
-                                           FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                <TextBlock Text="{loc:T files.watch_hint}" Foreground="{DynamicResource TextMutedBrush}"
+                                           FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </StackPanel>
                     </Expander>
@@ -895,40 +908,38 @@
                                     BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Preview is out of date after filter/exclusion changes — your path selection decisions are preserved."
+                                    <TextBlock Grid.Column="0" Text="{loc:T files.preview_out_of_date}"
                                                Foreground="{DynamicResource WarningBrush}" FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                    <Button Grid.Column="1" Content="Re-scan" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ScanPreviewCommand}"
+                                    <Button Grid.Column="1" Content="{loc:T btn.rescan}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ScanPreviewCommand}"
                                             Padding="10,3" FontSize="{DynamicResource FontSizeSmall}" Margin="10,0,0,0" />
                                 </Grid>
                             </Border>
 
                             <WrapPanel Margin="0,0,0,8">
-                                <TextBlock Text="Dry Run Preview" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,12,4" VerticalAlignment="Center" />
+                                <TextBlock Text="{loc:T files.preview_header}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,12,4" VerticalAlignment="Center" />
                                 <Grid Width="205" Margin="0,0,8,4">
                                     <TextBox x:Name="PreviewSearchBox" Text="{Binding PreviewSearchText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" FontSize="{DynamicResource FontSizeSmall}" />
-                                    <TextBlock Text="Filter path / ext / status..." Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5"
+                                    <TextBlock Text="{loc:T files.preview_search_hint}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5"
                                                IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,0,0"
                                                Visibility="{Binding Text, ElementName=PreviewSearchBox, Converter={StaticResource EmptyToVis}}" />
                                 </Grid>
                                 <ComboBox ItemsSource="{Binding PreviewFilterModes}" SelectedItem="{Binding SelectedPreviewFilterMode}"
-                                          Width="175" Margin="0,0,8,4" ToolTip="Filter by selection state (All, Only Manual Exclusions, Only NEW)" />
-                                <Button Content="All" Command="{Binding SelectAllPreviewCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,4,4" />
-                                <Button Content="None" Command="{Binding SelectNonePreviewCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,4,4" />
-                                <Button Content="Invert" Command="{Binding InvertPreviewSelectionCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,8,4" />
-                                <Button Content="Use exactly these files" Command="{Binding UseExactSelectionFromPreviewCommand}"
-                                        Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4"
-                                        ToolTip="Switch to Exact list mode with only the checked files (new files on disk will not be added)" />
-                                <Button Content="Export selection.json" Command="{Binding ExportSelectionJsonCommand}"
-                                        Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,8,4"
-                                        ToolTip="Save current selection to JSON for CLI --selection" />
-                                <Button Content="Export Selected" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ExportSelectedCommand}" Padding="10,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
+                                          Width="175" Margin="0,0,8,4" />
+                                <Button Content="{loc:T btn.all}" Command="{Binding SelectAllPreviewCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,4,4" />
+                                <Button Content="{loc:T btn.none}" Command="{Binding SelectNonePreviewCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,4,4" />
+                                <Button Content="{loc:T btn.invert}" Command="{Binding InvertPreviewSelectionCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,8,4" />
+                                <Button Content="{loc:T btn.use_exact_files}" Command="{Binding UseExactSelectionFromPreviewCommand}"
+                                        Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                <Button Content="{loc:T btn.export_selection_json}" Command="{Binding ExportSelectionJsonCommand}"
+                                        Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,8,4" />
+                                <Button Content="{loc:T btn.export_selected}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ExportSelectedCommand}" Padding="10,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
                             </WrapPanel>
 
                             <DataGrid x:Name="PreviewDataGrid" ItemsSource="{Binding FilteredPreviewFiles}" Height="220" IsReadOnly="False">
                                 <DataGrid.ContextMenu>
                                     <ContextMenu>
-                                        <MenuItem Header="Exclude this folder" Click="ExcludePreviewFolder_Click" />
-                                        <MenuItem Header="Exclude this extension" Click="ExcludePreviewExtension_Click" />
+                                        <MenuItem Header="{loc:T pick.exclude_folder}" Click="ExcludePreviewFolder_Click" />
+                                        <MenuItem Header="{loc:T pick.exclude_extension}" Click="ExcludePreviewExtension_Click" />
                                     </ContextMenu>
                                 </DataGrid.ContextMenu>
                                 <DataGrid.Columns>
@@ -941,14 +952,14 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="Flag" Binding="{Binding SelectionBadge}" IsReadOnly="True" Width="68" />
-                                    <DataGridTextColumn Header="Relative Path" Binding="{Binding RelativePath}" IsReadOnly="True" Width="*" />
-                                    <DataGridTextColumn Header="Ext" Binding="{Binding Extension}" IsReadOnly="True" Width="62" />
-                                    <DataGridTextColumn Header="KB" Binding="{Binding SizeKb, StringFormat={}{0:0.0}}" IsReadOnly="True" Width="64" />
-                                    <DataGridTextColumn Header="Lines" Binding="{Binding LineCount, StringFormat={}{0:N0}}" IsReadOnly="True" Width="64" />
-                                    <DataGridTextColumn Header="Tokens" Binding="{Binding EstimatedTokens, StringFormat={}{0:N0}}" IsReadOnly="True" Width="76" />
-                                    <DataGridTextColumn Header="Encoding" Binding="{Binding EncodingName}" IsReadOnly="True" Width="85" />
-                                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" IsReadOnly="True" Width="115" />
+                                    <DataGridTextColumn Header="{loc:T col.flag}" Binding="{Binding SelectionBadge}" IsReadOnly="True" Width="68" />
+                                    <DataGridTextColumn Header="{loc:T col.relative_path}" Binding="{Binding RelativePath}" IsReadOnly="True" Width="*" />
+                                    <DataGridTextColumn Header="{loc:T col.ext}" Binding="{Binding Extension}" IsReadOnly="True" Width="62" />
+                                    <DataGridTextColumn Header="{loc:T col.kb}" Binding="{Binding SizeKb, StringFormat={}{0:0.0}}" IsReadOnly="True" Width="64" />
+                                    <DataGridTextColumn Header="{loc:T col.lines}" Binding="{Binding LineCount, StringFormat={}{0:N0}}" IsReadOnly="True" Width="64" />
+                                    <DataGridTextColumn Header="{loc:T col.tokens}" Binding="{Binding EstimatedTokens, StringFormat={}{0:N0}}" IsReadOnly="True" Width="76" />
+                                    <DataGridTextColumn Header="{loc:T col.encoding}" Binding="{Binding EncodingName}" IsReadOnly="True" Width="85" />
+                                    <DataGridTextColumn Header="{loc:T col.status}" Binding="{Binding Status}" IsReadOnly="True" Width="115" />
                                 </DataGrid.Columns>
                             </DataGrid>
 
@@ -958,16 +969,16 @@
                     </Border>
 
                     <!-- PROJECT INSIGHTS PANEL -->
-                    <Expander Header="Project Insights (Extensions, Frameworks &amp; Top Files)"
+                    <Expander Header="{loc:T files.insights_header}"
                               Visibility="{Binding HasInsights, Converter={StaticResource BoolToVis}}"
                               Padding="12" Margin="0,0,0,12" IsExpanded="False">
                         <StackPanel Margin="0,8,0,0">
                             <WrapPanel Margin="0,0,0,10">
                                 <Border Background="{DynamicResource AccentSubtleBrush}" CornerRadius="6" Padding="8,4" Margin="0,0,8,4">
-                                    <TextBlock Text="{Binding CurrentInsights.TotalLinesOfCode, StringFormat=Lines: {0:N0}}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding CurrentInsights.TotalLinesOfCode, StringFormat={}{0:N0}}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" />
                                 </Border>
                                 <Border Background="{DynamicResource AccentSubtleBrush}" CornerRadius="6" Padding="8,4" Margin="0,0,8,4">
-                                    <TextBlock Text="{Binding CurrentInsights.TotalTokens, StringFormat=Est. Tokens: {0:N0}}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding CurrentInsights.TotalTokens, StringFormat={}{0:N0} Tokens}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" />
                                 </Border>
                                 <ItemsControl ItemsSource="{Binding CurrentInsights.DetectedFrameworks}">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -982,7 +993,7 @@
                                 </ItemsControl>
                             </WrapPanel>
 
-                            <TextBlock Text="Breakdown by Extension (sorted by tokens)" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                            <TextBlock Text="{loc:T files.insights_ext_header}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                             <ItemsControl ItemsSource="{Binding CurrentInsights.ExtensionBreakdown}" Margin="0,0,0,10">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -990,12 +1001,12 @@
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="74" /><ColumnDefinition Width="*" /><ColumnDefinition Width="220" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding Extension}" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="0" Text="{Binding Extension}" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" FlowDirection="LeftToRight" />
                                             <ProgressBar Grid.Column="1" Value="{Binding BarPercent}" Maximum="100" Height="8" Margin="6,0,10,0" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center">
-                                                <Run Text="{Binding FileCount, Mode=OneWay}" /><Run Text=" files • " />
+                                            <TextBlock Grid.Column="2" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                                <Run Text="{Binding FileCount, Mode=OneWay}" /><Run Text=" • " />
                                                 <Run Text="{Binding TotalKb, StringFormat={}{0:0.0} KB, Mode=OneWay}" /><Run Text=" • ~" />
-                                                <Run Text="{Binding TotalTokens, StringFormat={}{0:N0} tok, Mode=OneWay}" />
+                                                <Run Text="{Binding TotalTokens, StringFormat={}{0:N0} Tokens, Mode=OneWay}" />
                                             </TextBlock>
                                         </Grid>
                                     </DataTemplate>
@@ -1007,28 +1018,28 @@
                                     <ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Top 10 Largest Files" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{loc:T files.insights_top_largest}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                                     <ItemsControl ItemsSource="{Binding CurrentInsights.TopLargestFiles}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Grid Margin="0,1">
                                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0" Text="{Binding RelativePath}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding SizeKb, StringFormat={}{0:0.0} KB}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0" />
+                                                    <TextBlock Grid.Column="0" Text="{Binding RelativePath}" FontSize="12" TextTrimming="CharacterEllipsis" FlowDirection="LeftToRight" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding SizeKb, StringFormat={}{0:0.0} KB}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0" FlowDirection="LeftToRight" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Top 10 Token-Heavy Files" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{loc:T files.insights_top_tokens}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                                     <ItemsControl ItemsSource="{Binding CurrentInsights.TopTokenHeavyFiles}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Grid Margin="0,1">
                                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0" Text="{Binding RelativePath}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding EstimatedTokens, StringFormat=~{0:N0} tok}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0" />
+                                                    <TextBlock Grid.Column="0" Text="{Binding RelativePath}" FontSize="12" TextTrimming="CharacterEllipsis" FlowDirection="LeftToRight" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding EstimatedTokens, StringFormat=~{0:N0} Tokens}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0" FlowDirection="LeftToRight" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -1044,29 +1055,31 @@
                         <StackPanel x:Name="FilesProfileCard" Margin="0,8,0,0">
                             <WrapPanel Margin="0,0,0,8">
                                 <ComboBox ItemsSource="{Binding FilesVm.TargetProfiles}" SelectedItem="{Binding FilesVm.SelectedTargetProfile}"
-                                          DisplayMemberPath="Name" Width="220" Margin="0,0,8,4" />
-                                <Border Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center" Margin="0,0,8,4"
-                                        ToolTip="Shows whether this profile's limits are empirically calibrated (measured), manually saved (verified), or rough starting placeholders.">
+                                          Width="230" Margin="0,0,8,4">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Border Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center" Margin="0,0,8,4">
                                     <TextBlock Text="{Binding FilesVm.LimitsStatusBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ChipTextBrush}" />
                                 </Border>
-                                <Button Content="Calibrate..." Style="{StaticResource PrimaryButtonStyle}" Click="CalibrateProfile_Click" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4"
-                                        ToolTip="Measure real reading limits from a past export or generate a Reading Test file" />
-                                <Button Content="Reset measured" Command="{Binding ResetMeasuredLimitsCommand}"
+                                <Button Content="{loc:T btn.calibrate}" Style="{StaticResource PrimaryButtonStyle}" Click="CalibrateProfile_Click" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T btn.reset_measured}" Command="{Binding ResetMeasuredLimitsCommand}"
                                         Visibility="{Binding FilesVm.HasMeasuredLimits, Converter={StaticResource BoolToVis}}"
                                         Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="+ Add Model" Click="AddModel_Click" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="Rename" Click="RenameModel_Click" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="Duplicate" Command="{Binding DuplicateModelCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="Delete" Command="{Binding DeleteModelCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="Save to Profile" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveEditsToProfileCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" ToolTip="Save your current limits &amp; options into this profile in profiles.json" />
-                                <Button Content="Reset all to profile" Command="{Binding ResetAllToProfileCommand}"
+                                <Button Content="{loc:T btn.add_model}" Click="AddModel_Click" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T btn.rename}" Click="RenameModel_Click" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T btn.duplicate}" Command="{Binding DuplicateModelCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T preset.delete}" Command="{Binding DeleteModelCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T btn.save_to_profile}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveEditsToProfileCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T btn.reset_all_profile}" Command="{Binding ResetAllToProfileCommand}"
                                         Visibility="{Binding FilesVm.HasAnyManualOverride, Converter={StaticResource BoolToVis}}"
                                         Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="Import" Command="{Binding ImportModelJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="Export" Command="{Binding ExportModelJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="profiles.json" Command="{Binding OpenProfilesJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="Reload profiles" Command="{Binding ReloadProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" ToolTip="Reload profiles.json from disk" />
-                                <Button Content="Restore built-in" Command="{Binding RestoreBuiltInProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
+                                <Button Content="{loc:T btn.import}" Command="{Binding ImportModelJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T btn.export}" Command="{Binding ExportModelJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="profiles.json" Command="{Binding OpenProfilesJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" FlowDirection="LeftToRight" />
+                                <Button Content="{loc:T btn.reload_profiles}" Command="{Binding ReloadProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T btn.restore_builtin}" Command="{Binding RestoreBuiltInProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
                             </WrapPanel>
 
                             <!-- Toast banner when profiles.json is edited externally -->
@@ -1075,53 +1088,54 @@
                                     BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="profiles.json changed on disk. Reload to apply external edits?" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" />
-                                    <Button Grid.Column="1" Content="Reload now" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ReloadProfilesCommand}" Padding="10,3" FontSize="{DynamicResource FontSizeSmall}" Margin="10,0,0,0" />
+                                    <TextBlock Grid.Column="0" Text="{loc:T files.profile_changed_disk}" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" />
+                                    <Button Grid.Column="1" Content="{loc:T btn.reload_now}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ReloadProfilesCommand}" Padding="10,3" FontSize="{DynamicResource FontSizeSmall}" Margin="10,0,0,0" />
                                 </Grid>
                             </Border>
 
-                            <TextBlock Text="{Binding FilesVm.SelectedTargetProfile.Description}" FontSize="{DynamicResource FontSizeSmall}"
+                            <TextBlock Text="{Binding FilesVm.SelectedProfileLocalizedDescription}" FontSize="{DynamicResource FontSizeSmall}"
                                        Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                             <!-- Reading Mode & Profile-specific Helpers -->
                             <WrapPanel Margin="0,0,0,10">
-                                <StackPanel Width="210" Margin="0,0,14,8">
+                                <StackPanel Width="240" Margin="0,0,14,8">
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                        <TextBlock Text="Reading Mode (preset hint)" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                        <TextBlock Text="{loc:T files.reading_mode_label}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                         <TextBlock Text="(?)" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,0" FontSize="11" ToolTip="{Binding FilesVm.ReadingModeNote}" />
                                         <Border Visibility="{Binding FilesVm.ReadingModeBadge, Converter={StaticResource HasContentToVis}}" Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="5,0" Margin="5,0,0,0">
                                             <TextBlock Text="{Binding FilesVm.ReadingModeBadge}" FontSize="10" Foreground="{DynamicResource ChipTextBrush}" />
                                         </Border>
                                         <Button Content="↺" Command="{Binding ResetProfileFieldCommand}" CommandParameter="readingMode"
-                                                Visibility="{Binding FilesVm.IsReadingModeManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" />
+                                                Visibility="{Binding FilesVm.IsReadingModeManual, Converter={StaticResource BoolToVis}}" Padding="4,0" Margin="3,0,0,0" FontSize="10.5" ToolTip="{loc:T files.restore_field_tip}" />
                                     </StackPanel>
-                                    <ComboBox ItemsSource="{Binding FilesVm.ReadingModes}" SelectedItem="{Binding FilesVm.ReadingMode}" ToolTip="{Binding FilesVm.ReadingModeNote}" />
+                                    <ComboBox ItemsSource="{Binding FilesVm.ReadingModes}" SelectedItem="{Binding FilesVm.ReadingMode}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" ToolTip="{Binding FilesVm.ReadingModeNote}" />
                                 </StackPanel>
 
-                                <StackPanel Width="220" Margin="0,0,14,8">
-                                    <TextBlock Text="Repo Instruction Files Handling" Style="{StaticResource FieldLabelStyle}" />
-                                    <ComboBox ItemsSource="{Binding FilesVm.InstructionFileHandlings}" SelectedItem="{Binding FilesVm.InstructionFileHandling}" />
+                                <StackPanel Width="245" Margin="0,0,14,8">
+                                    <TextBlock Text="{loc:T files.repo_instr_handling}" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox ItemsSource="{Binding FilesVm.InstructionFileHandlings}" SelectedItem="{Binding FilesVm.InstructionFileHandling}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                 </StackPanel>
 
-                                <CheckBox Content="Ask model to quote relevant passages first" IsChecked="{Binding FilesVm.ClaudeAskToQuoteFirst}"
+                                <CheckBox Content="{loc:T files.ask_quote_first}" IsChecked="{Binding FilesVm.ClaudeAskToQuoteFirst}"
                                           VerticalAlignment="Bottom" Margin="0,0,14,12" />
 
-                                <Button Content="Switch to Pure Markdown Only" Command="{Binding GeminiUseMarkdownOnlyCommand}"
+                                <Button Content="{loc:T files.gemini_markdown_only}" Command="{Binding GeminiUseMarkdownOnlyCommand}"
                                         Visibility="{Binding FilesVm.IsGeminiProfile, Converter={StaticResource BoolToVis}}"
                                         VerticalAlignment="Bottom" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,8" />
                             </WrapPanel>
 
                             <!-- Task / Instructions Box (MaxDropDownHeight keeps popup inside window near bottom!) -->
                             <Grid Margin="0,0,0,4">
-                                <TextBlock Text="Task / Instructions (optional — placed according to Task Placement)" Style="{StaticResource FieldLabelStyle}" Margin="0" VerticalAlignment="Center" />
+                                <TextBlock Text="{loc:T files.task_label}" Style="{StaticResource FieldLabelStyle}" Margin="0" VerticalAlignment="Center" />
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Content="Copy Task" Command="{Binding CopyTaskTextCommand}" Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,8,0"
-                                            ToolTip="Copy task text (including truncation check sentence if enabled) to clipboard" />
+                                    <Button Content="{loc:T btn.copy_task}" Command="{Binding CopyTaskTextCommand}" Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,8,0" />
                                     <ComboBox x:Name="TaskTemplateCombo"
                                               ItemsSource="{Binding FilesVm.TaskTemplates}"
                                               SelectionChanged="TaskTemplateCombo_SelectionChanged"
                                               MaxDropDownHeight="200"
-                                              Width="230" ToolTip="Insert a starter task template" />
+                                              Width="230" />
                                 </StackPanel>
                             </Grid>
                             <TextBox Text="{Binding FilesVm.TaskInstructions, UpdateSourceTrigger=PropertyChanged}"
@@ -1130,30 +1144,30 @@
 
                             <WrapPanel Margin="0,8,0,0">
                                 <StackPanel Width="320" Margin="0,0,14,6">
-                                    <TextBlock Text="Task Anchor Prefix (optional, e.g. 'Based on the information above,')" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{loc:T files.task_anchor_label}" Style="{StaticResource FieldLabelStyle}" />
                                     <TextBox Text="{Binding FilesVm.TaskAnchorPrefix, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                                 <StackPanel Width="360" Margin="0,0,0,6">
-                                    <TextBlock Text="Critical / Negative Constraints (optional, placed on the very last line)" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{loc:T files.task_constraints_label}" Style="{StaticResource FieldLabelStyle}" />
                                     <TextBox Text="{Binding FilesVm.GeminiFinalConstraints, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </WrapPanel>
 
                             <!-- EFFECTIVE SETTINGS READ-ONLY TABLE (Value + Source: CLI / Manual / Profile / Default) -->
-                            <Expander Header="Effective Settings (final resolved values &amp; sources)" Padding="10" Margin="0,10,0,0" IsExpanded="False"
+                            <Expander Header="{loc:T files.effective_settings_header}" Padding="10" Margin="0,10,0,0" IsExpanded="False"
                                       Visibility="{Binding HasEffectiveSettings, Converter={StaticResource BoolToVis}}">
                                 <DataGrid ItemsSource="{Binding EffectiveSettingsRows}" IsReadOnly="True" MaxHeight="260" Margin="0,8,0,0">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="115" />
-                                        <DataGridTextColumn Header="Setting" Binding="{Binding Field}" Width="210" />
-                                        <DataGridTextColumn Header="Effective Value" Binding="{Binding Value}" Width="*" />
-                                        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="165" />
+                                        <DataGridTextColumn Header="{loc:T col.category}" Binding="{Binding Category}" Width="115" />
+                                        <DataGridTextColumn Header="{loc:T col.setting}" Binding="{Binding Field}" Width="210" />
+                                        <DataGridTextColumn Header="{loc:T col.effective_value}" Binding="{Binding Value}" Width="*" />
+                                        <DataGridTextColumn Header="{loc:T col.source}" Binding="{Binding Source}" Width="165" />
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </Expander>
 
                             <!-- Profile Inspector, Overhead, Warnings & Compare Profiles -->
-                            <Expander Header="Profile Inspector, Informational Warnings &amp; Compare Profiles" Padding="10" Margin="0,8,0,0" IsExpanded="False">
+                            <Expander Header="{loc:T files.inspector_header}" Padding="10" Margin="0,8,0,0" IsExpanded="False">
                                 <StackPanel Margin="0,8,0,0">
                                     <TextBlock Text="{Binding FilesVm.OverriddenFieldsSummary}" FontWeight="SemiBold" Margin="0,0,0,6" />
                                     <TextBlock Text="{Binding OverheadSummaryText}" Foreground="{DynamicResource AccentHoverBrush}" FontWeight="Medium" Margin="0,0,0,8"
@@ -1163,20 +1177,20 @@
                                     <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="6" Padding="10" Margin="0,0,0,10"
                                             Visibility="{Binding FilesVm.IsProfileActive, Converter={StaticResource BoolToVis}}">
                                         <StackPanel>
-                                            <TextBlock Text="Edit Profile Description &amp; Tooltip Notes (click 'Save to Profile' to persist)" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,6" />
-                                            <TextBlock Text="Description" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <TextBlock Text="{loc:T files.edit_profile_notes_header}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,6" TextWrapping="Wrap" />
+                                            <TextBlock Text="{loc:T files.description_label}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                             <TextBox Text="{Binding FilesVm.ProfileDescription, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
                                             <UniformGrid Columns="3">
                                                 <StackPanel Margin="0,0,8,0">
-                                                    <TextBlock Text="Limits tooltip note" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                    <TextBlock Text="{loc:T files.limits_note_label}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                                     <TextBox Text="{Binding FilesVm.ProfileLimitsNoteEdit, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" />
                                                 </StackPanel>
                                                 <StackPanel Margin="0,0,8,0">
-                                                    <TextBlock Text="Reading mode note" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                    <TextBlock Text="{loc:T files.reading_mode_note_label}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                                     <TextBox Text="{Binding FilesVm.ProfileReadingModeNoteEdit, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" />
                                                 </StackPanel>
                                                 <StackPanel>
-                                                    <TextBlock Text="Format tooltip note" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                    <TextBlock Text="{loc:T files.format_note_label}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                                     <TextBox Text="{Binding FilesVm.ProfileOutputFormatNoteEdit, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" />
                                                 </StackPanel>
                                             </UniformGrid>
@@ -1203,27 +1217,27 @@
                                     </ItemsControl>
 
                                     <StackPanel Visibility="{Binding FilesVm.HasCalibrationHistory, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
-                                        <TextBlock Text="Calibration History" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:T files.calibration_history}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                                         <ItemsControl ItemsSource="{Binding FilesVm.CalibrationHistory}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <TextBlock Text="{Binding DisplaySummary}" FontSize="{DynamicResource FontSizeSmall}"
-                                                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" FlowDirection="LeftToRight" />
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
 
                                     <StackPanel Visibility="{Binding HasProfileComparisons, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="Compare Profiles (for current scanned selection)" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:T files.compare_profiles}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                                         <DataGrid ItemsSource="{Binding ProfileComparisons}" IsReadOnly="True" MaxHeight="200">
                                             <DataGrid.Columns>
-                                                <DataGridTextColumn Header="Profile" Binding="{Binding ProfileName}" Width="145" />
-                                                <DataGridTextColumn Header="Format" Binding="{Binding FormatLabel}" Width="130" />
-                                                <DataGridTextColumn Header="Outputs" Binding="{Binding EstimatedOutputFiles}" Width="65" />
-                                                <DataGridTextColumn Header="Total Tok" Binding="{Binding TotalTokens, StringFormat={}{0:N0}}" Width="95" />
-                                                <DataGridTextColumn Header="Overhead %" Binding="{Binding OverheadPercent, StringFormat={}{0:0.0}%}" Width="82" />
-                                                <DataGridTextColumn Header="Notes" Binding="{Binding WarningsSummary}" Width="*" />
+                                                <DataGridTextColumn Header="{loc:T col.profile}" Binding="{Binding ProfileName}" Width="145" />
+                                                <DataGridTextColumn Header="{loc:T col.format}" Binding="{Binding FormatLabel}" Width="130" />
+                                                <DataGridTextColumn Header="{loc:T col.outputs}" Binding="{Binding EstimatedOutputFiles}" Width="65" />
+                                                <DataGridTextColumn Header="{loc:T col.total_tok}" Binding="{Binding TotalTokens, StringFormat={}{0:N0}}" Width="95" />
+                                                <DataGridTextColumn Header="{loc:T col.overhead_pct}" Binding="{Binding OverheadPercent, StringFormat={}{0:0.0}%}" Width="82" />
+                                                <DataGridTextColumn Header="{loc:T col.notes}" Binding="{Binding WarningsSummary}" Width="*" />
                                             </DataGrid.Columns>
                                         </DataGrid>
                                     </StackPanel>
@@ -1231,22 +1245,21 @@
                             </Expander>
 
                             <!-- OPT-IN COLLAPSED BATCH HELPER (OFF by default — never runs automatically!) -->
-                            <Expander Header="Batch Helper (optional, manual only — outputs stay flat unless you click buttons here)" Padding="10" Margin="0,8,0,0" IsExpanded="False">
+                            <Expander Header="{loc:T files.batch_helper_header}" Padding="10" Margin="0,8,0,0" IsExpanded="False">
                                 <StackPanel Margin="0,8,0,0">
-                                    <TextBlock Text="Manually group your flat output files for multi-chat sending, copy part messages, and track sent status."
+                                    <TextBlock Text="{loc:T files.batch_helper_desc}"
                                                FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
                                     <WrapPanel Margin="0,0,0,8">
-                                        <Button Content="Group by Chat Cap" Command="{Binding BuildBatchesByCapCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
-                                        <Button Content="Group by total size" Command="{Binding BuildBatchesByTotalSizeCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4"
-                                                ToolTip="Propose manual groups using Max Total KB/Chat or Max Total Tok/Chat (flat outputs unchanged until you click Create Group Folders)" />
-                                        <Button Content="Apply Manual Groups" Command="{Binding BuildBatchesManualCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
-                                        <Button Content="Create Group Folders" Command="{Binding CreateBatchFoldersCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
+                                        <Button Content="{loc:T files.batch_group_cap}" Command="{Binding BuildBatchesByCapCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                        <Button Content="{loc:T files.batch_group_size}" Command="{Binding BuildBatchesByTotalSizeCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                        <Button Content="{loc:T files.batch_apply_manual}" Command="{Binding BuildBatchesManualCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4" />
+                                        <Button Content="{loc:T files.batch_create_folders}" Command="{Binding CreateBatchFoldersCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
                                     </WrapPanel>
 
                                     <DataGrid ItemsSource="{Binding BatchFileAssignments}" MaxHeight="140" Margin="0,0,0,8" IsReadOnly="False">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Output File" Binding="{Binding FileName}" IsReadOnly="True" Width="*" />
-                                            <DataGridTextColumn Header="Group #" Binding="{Binding GroupNumber, UpdateSourceTrigger=PropertyChanged}" Width="80" />
+                                            <DataGridTextColumn Header="{loc:T col.output_file}" Binding="{Binding FileName}" IsReadOnly="True" Width="*" />
+                                            <DataGridTextColumn Header="{loc:T col.group_num}" Binding="{Binding GroupNumber, UpdateSourceTrigger=PropertyChanged}" Width="80" />
                                         </DataGrid.Columns>
                                     </DataGrid>
 
@@ -1258,12 +1271,12 @@
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
-                                                        <CheckBox Grid.Column="0" Content="Sent" IsChecked="{Binding IsSent}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                        <CheckBox Grid.Column="0" Content="{loc:T files.batch_sent}" IsChecked="{Binding IsSent}" VerticalAlignment="Center" Margin="0,0,12,0" />
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" />
-                                                            <TextBlock Text="{Binding FilesListDisplay}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding FilesListDisplay}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" FlowDirection="LeftToRight" />
                                                         </StackPanel>
-                                                        <Button Grid.Column="2" Content="Copy Message"
+                                                        <Button Grid.Column="2" Content="{loc:T files.batch_copy_msg}"
                                                                 Command="{Binding DataContext.CopyBatchGroupMessageCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="8,0,0,0" />
                                                     </Grid>
@@ -1288,11 +1301,11 @@
                     <StackPanel>
                         <Grid Margin="0,0,0,8">
                             <StackPanel>
-                                <TextBlock Text="Export Structure" FontSize="{DynamicResource FontSizePageTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <TextBlock Text="Generate a clean Unicode tree diagram respecting .gitignore and glob exclusions."
-                                           FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                                <TextBlock Text="{loc:T structure.title}" FontSize="{DynamicResource FontSizePageTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{loc:T structure.subtitle}"
+                                           FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
-                            <Button Content="Clear All" Command="{Binding ClearAllFieldsCommand}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            <Button Content="{loc:T btn.clear_all}" Command="{Binding ClearAllFieldsCommand}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                     Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" />
                         </Grid>
 
@@ -1304,26 +1317,26 @@
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                             <StackPanel>
                                 <Grid Margin="0,0,0,6">
-                                    <TextBlock Text="Source Paths (drag &amp; drop)" Style="{StaticResource SectionHeaderStyle}" Margin="0" />
-                                    <TextBlock Text="{Binding StructureVm.SourcePaths.Count, StringFormat={}{0} item(s)}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="{loc:T files.source_paths}" Style="{StaticResource SectionHeaderStyle}" Margin="0" />
+                                    <TextBlock Text="{Binding StructureVm.SourcePathsCountDisplay}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextMutedBrush}" />
                                 </Grid>
 
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="118" /></Grid.ColumnDefinitions>
                                     <Grid Grid.Column="0">
                                         <ListBox Height="96" ItemsSource="{Binding StructureVm.SourcePaths}" SelectedItem="{Binding StructureVm.SelectedSourcePath}"
-                                                 AllowDrop="True" DragOver="PathsList_DragOver" Drop="PathsList_Drop" />
-                                        <TextBlock Text="Drop folders or files here" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeSmall}"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                                 AllowDrop="True" DragOver="PathsList_DragOver" Drop="PathsList_Drop" FlowDirection="LeftToRight" />
+                                        <TextBlock Text="{loc:T files.drop_hint}" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeSmall}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" TextWrapping="Wrap" TextAlignment="Center"
                                                    Visibility="{Binding StructureVm.SourcePaths.Count, Converter={StaticResource EmptyToVis}}" />
                                     </Grid>
                                     <StackPanel Grid.Column="2">
-                                        <Button Content="Add Folder" Command="{Binding AddFolderCommand}" Margin="0,0,0,5" Padding="6,4" FontSize="{DynamicResource FontSizeSmall}" />
-                                        <Button Content="Add File" Command="{Binding AddFilesCommand}" Margin="0,0,0,5" Padding="6,4" FontSize="{DynamicResource FontSizeSmall}" />
+                                        <Button Content="{loc:T btn.add_folder}" Command="{Binding AddFolderCommand}" Margin="0,0,0,5" Padding="6,4" FontSize="{DynamicResource FontSizeSmall}" />
+                                        <Button Content="{loc:T btn.add_file}" Command="{Binding AddFilesCommand}" Margin="0,0,0,5" Padding="6,4" FontSize="{DynamicResource FontSizeSmall}" />
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="5" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                            <Button Grid.Column="0" Content="Remove" Command="{Binding RemovePathCommand}" Padding="3,4" FontSize="{DynamicResource FontSizeSmall}" />
-                                            <Button Grid.Column="2" Content="✕" Command="{Binding ClearPathsCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" ToolTip="Clear all paths (with Undo)" />
+                                            <Button Grid.Column="0" Content="{loc:T btn.remove}" Command="{Binding RemovePathCommand}" Padding="3,4" FontSize="{DynamicResource FontSizeSmall}" />
+                                            <Button Grid.Column="2" Content="✕" Command="{Binding ClearPathsCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" />
                                         </Grid>
                                     </StackPanel>
                                 </Grid>
@@ -1331,12 +1344,12 @@
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <Grid Grid.Column="0">
-                                        <TextBox x:Name="StructManualPathBox" Text="{Binding StructureVm.ManualPathText, UpdateSourceTrigger=PropertyChanged}" KeyDown="ManualPathBox_KeyDown" />
-                                        <TextBlock Text="Type or paste a folder/file path and press Enter..." Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeSmall}"
+                                        <TextBox x:Name="StructManualPathBox" Text="{Binding StructureVm.ManualPathText, UpdateSourceTrigger=PropertyChanged}" KeyDown="ManualPathBox_KeyDown" FlowDirection="LeftToRight" />
+                                        <TextBlock Text="{loc:T files.manual_path_hint}" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeSmall}"
                                                    IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0,0,0"
                                                    Visibility="{Binding Text, ElementName=StructManualPathBox, Converter={StaticResource EmptyToVis}}" />
                                     </Grid>
-                                    <Button Grid.Column="2" Content="Add Path" Command="{Binding AddManualPathCommand}" MinWidth="84" Padding="8,5" FontSize="{DynamicResource FontSizeSmall}" />
+                                    <Button Grid.Column="2" Content="{loc:T btn.add_path}" Command="{Binding AddManualPathCommand}" MinWidth="84" Padding="8,5" FontSize="{DynamicResource FontSizeSmall}" />
                                 </Grid>
                                 <TextBlock Text="{Binding StructureVm.ManualPathError}" Foreground="{DynamicResource DangerBrush}" FontSize="12" Margin="2,4,0,0"
                                            TextWrapping="Wrap" Visibility="{Binding StructureVm.ManualPathError, Converter={StaticResource HasContentToVis}}" />
@@ -1345,116 +1358,118 @@
 
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                             <StackPanel>
-                                <TextBlock Text="Options &amp; Exclusions" Style="{StaticResource SectionHeaderStyle}" />
+                                <TextBlock Text="{loc:T structure.options_header}" Style="{StaticResource SectionHeaderStyle}" />
                                 <WrapPanel Margin="0,0,0,10">
                                     <StackPanel Margin="0,0,18,6">
-                                        <TextBlock Text="Max Depth" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Text="{loc:T files.max_depth}" Style="{StaticResource FieldLabelStyle}" />
                                         <StackPanel Orientation="Horizontal">
                                             <TextBox Width="65" Text="{Binding StructureVm.MaxDepthText, UpdateSourceTrigger=PropertyChanged}"
-                                                     IsEnabled="{Binding StructureVm.UnlimitedDepth, Converter={StaticResource InvBool}}" />
-                                            <CheckBox Content="Unlimited" IsChecked="{Binding StructureVm.UnlimitedDepth}" Margin="8,0,0,0" />
+                                                     IsEnabled="{Binding StructureVm.UnlimitedDepth, Converter={StaticResource InvBool}}" FlowDirection="LeftToRight" />
+                                            <CheckBox Content="{loc:T files.unlimited}" IsChecked="{Binding StructureVm.UnlimitedDepth}" Margin="8,0,0,0" />
                                         </StackPanel>
                                     </StackPanel>
-                                    <CheckBox Content="Include files" IsChecked="{Binding StructureVm.IncludeFiles}" VerticalAlignment="Bottom" Margin="0,0,16,8" />
-                                    <CheckBox Content="Respect .gitignore" IsChecked="{Binding StructureVm.RespectGitIgnore}" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                                    <CheckBox Content="{loc:T structure.include_files}" IsChecked="{Binding StructureVm.IncludeFiles}" VerticalAlignment="Bottom" Margin="0,0,16,8" />
+                                    <CheckBox Content="{loc:T files.respect_gitignore}" IsChecked="{Binding StructureVm.RespectGitIgnore}" VerticalAlignment="Bottom" Margin="0,0,0,8" />
                                 </WrapPanel>
 
-                                <TextBlock Text="Excluded Directories (plain or globs)" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{loc:T structure.excluded_dirs}" Style="{StaticResource FieldLabelStyle}" />
                                 <controls:ChipInputControl Items="{Binding StructureVm.ExcludedDirectories}" FieldLabel="Excluded Directories"
                                                            ShowResetDefaultsButton="True" DefaultItems="{Binding StructureVm.DefaultExcludedDirectories}"
-                                                           ItemsCleared="ChipControl_ItemsCleared" Placeholder="Add folder name or glob..." Margin="0,0,0,10" />
+                                                           ItemsCleared="ChipControl_ItemsCleared" Placeholder="{loc:T files.chip_placeholder_dirs}" Margin="0,0,0,10" />
 
-                                <TextBlock Text="Excluded File Names / Globs" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{loc:T structure.excluded_files}" Style="{StaticResource FieldLabelStyle}" />
                                 <controls:ChipInputControl Items="{Binding StructureVm.ExcludedFiles}" FieldLabel="Excluded Files"
-                                                           ItemsCleared="ChipControl_ItemsCleared" Placeholder="e.g. *.lock, *.map..." Margin="0,0,0,10" />
+                                                           ItemsCleared="ChipControl_ItemsCleared" Placeholder="{loc:T files.chip_placeholder_files}" Margin="0,0,0,10" />
 
-                                <TextBlock Text="Include Only Globs (optional)" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{loc:T structure.include_globs}" Style="{StaticResource FieldLabelStyle}" />
                                 <controls:ChipInputControl Items="{Binding StructureVm.IncludeGlobs}" FieldLabel="Include Globs"
-                                                           ItemsCleared="ChipControl_ItemsCleared" Placeholder="e.g. src/**" />
+                                                           ItemsCleared="ChipControl_ItemsCleared" Placeholder="{loc:T files.chip_placeholder_include}" />
                             </StackPanel>
                         </Border>
 
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                             <StackPanel>
-                                <TextBlock Text="Output File (UTF-8 with BOM)" Style="{StaticResource SectionHeaderStyle}" />
+                                <TextBlock Text="{loc:T structure.output_file}" Style="{StaticResource SectionHeaderStyle}" />
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding StructureVm.OutputFilePath, UpdateSourceTrigger=PropertyChanged}" />
-                                    <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseStructureFileCommand}" MinWidth="88" />
+                                    <TextBox Grid.Column="0" Text="{Binding StructureVm.OutputFilePath, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" />
+                                    <Button Grid.Column="2" Content="{loc:T btn.browse}" Command="{Binding BrowseStructureFileCommand}" MinWidth="88" />
                                 </Grid>
                             </StackPanel>
                         </Border>
 
                         <!-- ADVANCED OPTIONS (collapsed by default, persisted in settings.json) -->
-                        <Expander Header="Advanced options (Metrics, Git, Pick Files, Code Outline, Collapse, Insights)"
+                        <Expander Header="{loc:T structure.advanced_header}"
                                   IsExpanded="{Binding StructureVm.AdvancedOptionsExpanded, Mode=TwoWay}"
                                   Padding="12" Margin="0,0,0,12">
                             <StackPanel Margin="0,8,0,0">
                                 <!-- 1. Metrics -->
-                                <TextBlock Text="1. Metrics Next to Each Node (computed only when enabled)" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                                <TextBlock Text="{loc:T structure.adv_metrics_title}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                                 <WrapPanel Margin="0,0,0,10">
-                                    <CheckBox Content="Size (KB/MB)" IsChecked="{Binding StructureVm.ShowSize}" Margin="0,0,16,4" />
-                                    <CheckBox Content="Line count" IsChecked="{Binding StructureVm.ShowLineCount}" Margin="0,0,16,4" />
-                                    <CheckBox Content="Estimated tokens" IsChecked="{Binding StructureVm.ShowTokens}" Margin="0,0,16,4" />
+                                    <CheckBox Content="{loc:T structure.adv_size}" IsChecked="{Binding StructureVm.ShowSize}" Margin="0,0,16,4" />
+                                    <CheckBox Content="{loc:T structure.adv_lines}" IsChecked="{Binding StructureVm.ShowLineCount}" Margin="0,0,16,4" />
+                                    <CheckBox Content="{loc:T structure.adv_tokens}" IsChecked="{Binding StructureVm.ShowTokens}" Margin="0,0,16,4" />
                                 </WrapPanel>
 
                                 <!-- 2. Git Markers & Filter -->
-                                <TextBlock Text="2. Git Markers &amp; Filtering (graceful if git.exe is missing)" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                                <TextBlock Text="{loc:T structure.adv_git_title}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                                 <WrapPanel Margin="0,0,0,10">
-                                    <CheckBox Content="Show git status markers ([M],[A],[D],[R],[?])" IsChecked="{Binding StructureVm.ShowGitMarkers}" Margin="0,0,14,6" />
-                                    <CheckBox Content="Show ignored ([!])" IsChecked="{Binding StructureVm.ShowGitIgnored}" IsEnabled="{Binding StructureVm.ShowGitMarkers}" Margin="0,0,14,6" />
-                                    <ComboBox ItemsSource="{Binding StructureVm.GitFilterModes}" SelectedItem="{Binding StructureVm.GitFilterMode}" Width="145" Margin="0,0,8,6" />
-                                    <TextBox Text="{Binding StructureVm.GitSinceRef, UpdateSourceTrigger=PropertyChanged}" Width="110" Margin="0,0,8,6"
-                                             Visibility="{Binding StructureVm.IsGitSinceRef, Converter={StaticResource BoolToVis}}" ToolTip="Commit or branch ref" />
-                                    <TextBox Text="{Binding StructureVm.GitLastNCommitsText, UpdateSourceTrigger=PropertyChanged}" Width="65" Margin="0,0,8,6"
-                                             Visibility="{Binding StructureVm.IsGitLastN, Converter={StaticResource BoolToVis}}" ToolTip="Last N commits" />
+                                    <CheckBox Content="{loc:T structure.adv_git_markers}" IsChecked="{Binding StructureVm.ShowGitMarkers}" Margin="0,0,14,6" />
+                                    <CheckBox Content="{loc:T structure.adv_git_ignored}" IsChecked="{Binding StructureVm.ShowGitIgnored}" IsEnabled="{Binding StructureVm.ShowGitMarkers}" Margin="0,0,14,6" />
+                                    <ComboBox ItemsSource="{Binding StructureVm.GitFilterModes}" SelectedItem="{Binding StructureVm.GitFilterMode}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" Width="210" Margin="0,0,8,6" />
+                                    <TextBox Text="{Binding StructureVm.GitSinceRef, UpdateSourceTrigger=PropertyChanged}" Width="110" Margin="0,0,8,6" FlowDirection="LeftToRight"
+                                             Visibility="{Binding StructureVm.IsGitSinceRef, Converter={StaticResource BoolToVis}}" />
+                                    <TextBox Text="{Binding StructureVm.GitLastNCommitsText, UpdateSourceTrigger=PropertyChanged}" Width="65" Margin="0,0,8,6" FlowDirection="LeftToRight"
+                                             Visibility="{Binding StructureVm.IsGitLastN, Converter={StaticResource BoolToVis}}" />
                                 </WrapPanel>
 
                                 <!-- 3. Pick Files Interactive Tree Viewer -->
-                                <TextBlock Text="3. Select from Tree &amp; Send to Export Files" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                                <TextBlock Text="{loc:T structure.adv_pick_title}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                                 <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
-                                    <Button Content="Pick Files..." Style="{StaticResource PrimaryButtonStyle}" Click="PickFilesFromTree_Click"
+                                    <Button Content="{loc:T btn.pick_files}" Style="{StaticResource PrimaryButtonStyle}" Click="PickFilesFromTree_Click"
                                             IsEnabled="{Binding IsRunning, Converter={StaticResource InvBool}}" Padding="12,5" FontSize="{DynamicResource FontSizeSmall}" />
-                                    <TextBlock Text="Open interactive tri-state tree viewer and send selected files to Export Files."
+                                    <TextBlock Text="{loc:T structure.adv_pick_desc}"
                                                FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
 
                                 <!-- 4. Code Outline Mode -->
-                                <TextBlock Text="4. Code Outline Mode (signatures only, no bodies — approximate extractor, not a full AST parser)"
+                                <TextBlock Text="{loc:T structure.adv_outline_title}"
                                            Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                 <WrapPanel Margin="0,2,0,10">
-                                    <ComboBox ItemsSource="{Binding StructureVm.OutputModes}" SelectedItem="{Binding StructureVm.OutputMode}" Width="190" Margin="0,0,12,6" />
-                                    <CheckBox Content="Include private members" IsChecked="{Binding StructureVm.OutlineIncludePrivate}"
+                                    <ComboBox ItemsSource="{Binding StructureVm.OutputModes}" SelectedItem="{Binding StructureVm.OutputMode}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" Width="240" Margin="0,0,12,6" />
+                                    <CheckBox Content="{loc:T structure.adv_outline_private}" IsChecked="{Binding StructureVm.OutlineIncludePrivate}"
                                               IsEnabled="{Binding StructureVm.IsOutlineMode}" Margin="0,0,14,6" />
-                                    <CheckBox Content="Include doc comment first line" IsChecked="{Binding StructureVm.OutlineIncludeDocComments}"
+                                    <CheckBox Content="{loc:T structure.adv_outline_docs}" IsChecked="{Binding StructureVm.OutlineIncludeDocComments}"
                                               IsEnabled="{Binding StructureVm.IsOutlineMode}" Margin="0,0,14,6" />
                                     <StackPanel Orientation="Horizontal" IsEnabled="{Binding StructureVm.IsOutlineMode}" Margin="0,0,0,6">
-                                        <TextBlock Text="Max members/file:" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                        <TextBox Width="55" Text="{Binding StructureVm.OutlineMaxMembersText, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text="{loc:T structure.adv_outline_max}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Width="55" Text="{Binding StructureVm.OutlineMaxMembersText, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" />
                                     </StackPanel>
                                 </WrapPanel>
 
-                                <!-- 6. Collapse Big Folders -->
-                                <TextBlock Text="5. Collapse Big Folders &amp; Excluded Summary" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                                <!-- 5. Collapse Big Folders -->
+                                <TextBlock Text="{loc:T structure.adv_collapse_title}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                                 <WrapPanel Margin="0,2,0,10">
-                                    <CheckBox Content="Collapse folders with more than" IsChecked="{Binding StructureVm.CollapseBigFolders}" Margin="0,0,6,6" />
+                                    <CheckBox Content="{loc:T structure.adv_collapse_check}" IsChecked="{Binding StructureVm.CollapseBigFolders}" Margin="0,0,6,6" />
                                     <TextBox Width="55" Text="{Binding StructureVm.CollapseFolderThresholdText, UpdateSourceTrigger=PropertyChanged}"
-                                             IsEnabled="{Binding StructureVm.CollapseBigFolders}" Margin="0,0,6,6" />
-                                    <TextBlock Text="files" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,14,6" />
-                                    <CheckBox Content="Show top 3 largest inside collapsed" IsChecked="{Binding StructureVm.CollapseShowTop3Largest}"
+                                             IsEnabled="{Binding StructureVm.CollapseBigFolders}" Margin="0,0,6,6" FlowDirection="LeftToRight" />
+                                    <TextBlock Text="{loc:T structure.adv_collapse_files}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,14,6" />
+                                    <CheckBox Content="{loc:T structure.adv_collapse_top3}" IsChecked="{Binding StructureVm.CollapseShowTop3Largest}"
                                               IsEnabled="{Binding StructureVm.CollapseBigFolders}" Margin="0,0,14,6" />
-                                    <CheckBox Content="Show excluded folders as single line with count" IsChecked="{Binding StructureVm.ShowExcludedFoldersSummary}" Margin="0,0,0,6" />
+                                    <CheckBox Content="{loc:T structure.adv_collapse_excluded}" IsChecked="{Binding StructureVm.ShowExcludedFoldersSummary}" Margin="0,0,0,6" />
                                 </WrapPanel>
 
-                                <!-- 7. Insights Report -->
-                                <TextBlock Text="6. Insights Report Section" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                                <!-- 6. Insights Report -->
+                                <TextBlock Text="{loc:T structure.adv_insights_title}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
                                 <WrapPanel Margin="0,2,0,0">
-                                    <CheckBox Content="Append Insights report (largest, top token folders, empty, dupes, generated)"
+                                    <CheckBox Content="{loc:T structure.adv_insights_check}"
                                               IsChecked="{Binding StructureVm.AppendInsightsReport}" Margin="0,0,12,4" />
                                     <StackPanel Orientation="Horizontal" IsEnabled="{Binding StructureVm.AppendInsightsReport}">
-                                        <TextBlock Text="Flag files over" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                        <TextBox Width="58" Text="{Binding StructureVm.InsightsLineThresholdText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,5,0" />
-                                        <TextBlock Text="lines" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{loc:T structure.adv_insights_flag}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                        <TextBox Width="58" Text="{Binding StructureVm.InsightsLineThresholdText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,5,0" FlowDirection="LeftToRight" />
+                                        <TextBlock Text="{loc:T structure.adv_insights_lines}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </WrapPanel>
                             </StackPanel>
@@ -1465,11 +1480,15 @@
                                   BorderBrush="{DynamicResource AccentBrush}" Margin="0,0,0,4" Padding="10">
                             <StackPanel x:Name="StructureProfileCard" Margin="0,6,0,0">
                                 <WrapPanel Margin="0,0,0,6">
-                                    <ComboBox ItemsSource="{Binding FilesVm.TargetProfiles}" SelectedItem="{Binding FilesVm.SelectedTargetProfile}" DisplayMemberPath="Name" Width="200" Margin="0,0,8,4" />
-                                    <Button Content="profiles.json" Command="{Binding OpenProfilesJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                    <Button Content="Restore built-in" Command="{Binding RestoreBuiltInProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
+                                    <ComboBox ItemsSource="{Binding FilesVm.TargetProfiles}" SelectedItem="{Binding FilesVm.SelectedTargetProfile}" Width="220" Margin="0,0,8,4">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Button Content="profiles.json" Command="{Binding OpenProfilesJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" FlowDirection="LeftToRight" />
+                                    <Button Content="{loc:T btn.restore_builtin}" Command="{Binding RestoreBuiltInProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
                                 </WrapPanel>
-                                <TextBlock Text="{Binding FilesVm.SelectedTargetProfile.Description}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding FilesVm.SelectedProfileLocalizedDescription}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Expander>
                     </StackPanel>
@@ -1479,7 +1498,7 @@
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                         <Grid Grid.Row="0" Margin="0,0,0,8">
-                            <TextBlock Text="Live Preview" Style="{StaticResource SectionHeaderStyle}" Margin="0" VerticalAlignment="Center" />
+                            <TextBlock Text="{loc:T structure.live_preview}" Style="{StaticResource SectionHeaderStyle}" Margin="0" VerticalAlignment="Center" />
                             <Button Content="{Binding StructureVm.CopyButtonText}" Command="{Binding CopyPreviewCommand}" HorizontalAlignment="Right" Padding="10,4" FontSize="{DynamicResource FontSizeSmall}" />
                         </Grid>
                         <Grid Grid.Row="1">
@@ -1524,37 +1543,30 @@
                                        FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" Margin="0,2,12,2" />
                             <Button Content="{Binding FilesVm.SelectionModeButtonText}" Command="{Binding ToggleSelectionModeCommand}"
                                     Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,6,2" />
-                            <Button Content="Review" Click="ReviewSelection_Click"
+                            <Button Content="{loc:T btn.review}" Click="ReviewSelection_Click"
                                     Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,6,2" />
-                            <Button Content="Clear selection" Command="{Binding ClearSelectionCommand}"
+                            <Button Content="{loc:T btn.clear_selection}" Command="{Binding ClearSelectionCommand}"
                                     Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,0,2" />
                         </WrapPanel>
                     </Border>
 
                     <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBlock Text="Bundle Options" Style="{StaticResource SectionHeaderStyle}" />
-                            <CheckBox Content="Include file names in the project structure tree" IsChecked="{Binding StructureVm.IncludeFiles}" Margin="0,4,0,10" />
-                            <CheckBox Content="Write project tree to a separate file (or MANIFEST.md for Manus)" IsChecked="{Binding FilesVm.TreeInSeparateFile}" Margin="0,0,0,12" />
+                            <TextBlock Text="{loc:T all.bundle_options}" Style="{StaticResource SectionHeaderStyle}" />
+                            <CheckBox Content="{loc:T all.include_files_tree}" IsChecked="{Binding StructureVm.IncludeFiles}" Margin="0,4,0,10" />
+                            <CheckBox Content="{loc:T all.separate_tree}" IsChecked="{Binding FilesVm.TreeInSeparateFile}" Margin="0,0,0,12" />
 
                             <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="8" Padding="14" Margin="0,0,0,14">
                                 <StackPanel>
-                                    <TextBlock Text="Active Shared Configuration" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                    <TextBlock FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2">
-                                        <Run Text="Profile: " /><Run Text="{Binding FilesVm.SelectedTargetProfile.Name, Mode=OneWay}" FontWeight="SemiBold" />
-                                        <Run Text="   •   Roots: " /><Run Text="{Binding FilesVm.SourcePaths.Count, Mode=OneWay}" FontWeight="SemiBold" />
-                                        <Run Text="   •   Format: " /><Run Text="{Binding FilesVm.OutputFormat, Mode=OneWay}" FontWeight="SemiBold" />
-                                        <Run Text="   •   Split: " /><Run Text="{Binding FilesVm.SplitMode, Mode=OneWay}" FontWeight="SemiBold" />
-                                    </TextBlock>
-                                    <TextBlock FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2">
-                                        <Run Text="Output Directory: " /><Run Text="{Binding FilesVm.OutputDirectory, Mode=OneWay}" FontWeight="SemiBold" />
-                                    </TextBlock>
+                                    <TextBlock Text="{loc:T all.shared_config}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <TextBlock Text="{Binding FilesVm.ExportAllSummaryLine}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding FilesVm.ExportAllOutputDirLine}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
 
                             <StackPanel Orientation="Horizontal">
-                                <Button Content="▶  Run Export All (Ctrl+R)" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RunCommand}" MinWidth="185" Margin="0,0,10,0" />
-                                <Button Content="Scan &amp; Preview First (Ctrl+P)" Command="{Binding ScanPreviewCommand}" />
+                                <Button Content="{loc:T all.btn_run_all}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RunCommand}" MinWidth="185" Margin="0,0,10,0" />
+                                <Button Content="{loc:T all.btn_scan_first}" Command="{Binding ScanPreviewCommand}" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -1564,12 +1576,16 @@
                               BorderBrush="{DynamicResource AccentBrush}" Margin="0,0,0,12" Padding="12">
                         <StackPanel x:Name="ExportAllProfileCard" Margin="0,8,0,0">
                             <WrapPanel Margin="0,0,0,8">
-                                <ComboBox ItemsSource="{Binding FilesVm.TargetProfiles}" SelectedItem="{Binding FilesVm.SelectedTargetProfile}" DisplayMemberPath="Name" Width="220" Margin="0,0,8,4" />
-                                <Button Content="+ Add Model" Click="AddModel_Click" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="Save to Profile" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveEditsToProfileCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="profiles.json" Command="{Binding OpenProfilesJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
-                                <Button Content="Reload profiles" Command="{Binding ReloadProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" ToolTip="Reload profiles.json from disk" />
-                                <Button Content="Restore built-in" Command="{Binding RestoreBuiltInProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding FilesVm.TargetProfiles}" SelectedItem="{Binding FilesVm.SelectedTargetProfile}" Width="230" Margin="0,0,8,4">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Content="{loc:T btn.add_model}" Click="AddModel_Click" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T btn.save_to_profile}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveEditsToProfileCommand}" Padding="9,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="profiles.json" Command="{Binding OpenProfilesJsonCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" FlowDirection="LeftToRight" />
+                                <Button Content="{loc:T btn.reload_profiles}" Command="{Binding ReloadProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,5,4" />
+                                <Button Content="{loc:T btn.restore_builtin}" Command="{Binding RestoreBuiltInProfilesCommand}" Padding="8,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
                             </WrapPanel>
 
                             <!-- Toast banner when profiles.json is edited externally -->
@@ -1578,12 +1594,12 @@
                                     BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="profiles.json changed on disk. Reload to apply external edits?" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" />
-                                    <Button Grid.Column="1" Content="Reload now" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ReloadProfilesCommand}" Padding="10,3" FontSize="{DynamicResource FontSizeSmall}" Margin="10,0,0,0" />
+                                    <TextBlock Grid.Column="0" Text="{loc:T files.profile_changed_disk}" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" />
+                                    <Button Grid.Column="1" Content="{loc:T btn.reload_now}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ReloadProfilesCommand}" Padding="10,3" FontSize="{DynamicResource FontSizeSmall}" Margin="10,0,0,0" />
                                 </Grid>
                             </Border>
-                            <TextBlock Text="{Binding FilesVm.SelectedTargetProfile.Description}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                            <TextBlock Text="Task / Instructions" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{Binding FilesVm.SelectedProfileLocalizedDescription}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                            <TextBlock Text="{loc:T files.task_label}" Style="{StaticResource FieldLabelStyle}" />
                             <TextBox Text="{Binding FilesVm.TaskInstructions, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" MinHeight="54" MaxHeight="110" VerticalScrollBarVisibility="Auto" />
                         </StackPanel>
                     </Expander>
@@ -1636,16 +1652,19 @@
                             <WrapPanel Margin="0,2,0,6">
                                 <StackPanel Width="240" Margin="0,0,14,8">
                                     <TextBlock Text="{loc:T settings.ui_language}" Style="{StaticResource FieldLabelStyle}" />
-                                    <ComboBox ItemsSource="{Binding UiLanguages}" SelectedItem="{Binding SelectedUiLanguage}" />
+                                    <ComboBox ItemsSource="{Binding UiLanguages}" SelectedItem="{Binding SelectedUiLanguage}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                 </StackPanel>
                                 <StackPanel Width="270" Margin="0,0,14,8">
                                     <TextBlock Text="{loc:T settings.output_language}" Style="{StaticResource FieldLabelStyle}" />
-                                    <ComboBox ItemsSource="{Binding OutputLanguages}" SelectedItem="{Binding SelectedOutputLanguage}" />
+                                    <ComboBox ItemsSource="{Binding OutputLanguages}" SelectedItem="{Binding SelectedOutputLanguage}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                     <TextBlock Text="{loc:T settings.output_language_hint}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
                                 </StackPanel>
                                 <StackPanel Width="220" Margin="0,0,14,8">
                                     <TextBlock Text="{loc:T settings.digit_style}" Style="{StaticResource FieldLabelStyle}" />
-                                    <ComboBox ItemsSource="{Binding DigitStyles}" SelectedItem="{Binding SelectedDigitStyle}" />
+                                    <ComboBox ItemsSource="{Binding DigitStyles}" SelectedItem="{Binding SelectedDigitStyle}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                     <TextBlock Text="{loc:T settings.digit_style_hint}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
                                 </StackPanel>
                             </WrapPanel>
@@ -1670,7 +1689,7 @@
                                                 <Border Width="18" Height="18" CornerRadius="4" Background="{Binding BgHex}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,4,0" />
                                                 <Border Width="14" Height="18" CornerRadius="4" Background="{Binding SurfaceHex}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,4,0" />
                                                 <Ellipse Width="14" Height="14" Fill="{Binding AccentHex}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" />
+                                                <TextBlock Text="{Binding LocalizedLabel}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" />
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -1678,7 +1697,7 @@
                             </ItemsControl>
 
                             <!-- Custom Accent Color -->
-                            <TextBlock Text="Accent Color Override (applies on top of any theme)" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{loc:T settings.accent_override}" Style="{StaticResource FieldLabelStyle}" />
                             <WrapPanel Margin="0,2,0,8">
                                 <ItemsControl ItemsSource="{Binding AccentPresets}">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -1689,14 +1708,14 @@
                                                 <StackPanel Orientation="Horizontal">
                                                     <Ellipse Width="12" Height="12" Fill="{Binding HexColor}" Margin="0,0,6,0" VerticalAlignment="Center"
                                                              Visibility="{Binding HexColor, Converter={StaticResource HasContentToVis}}" />
-                                                    <TextBlock Text="{Binding Name}" />
+                                                    <TextBlock Text="{Binding LocalizedName}" />
                                                 </StackPanel>
                                             </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <StackPanel Orientation="Horizontal" Margin="4,0,0,6" FlowDirection="LeftToRight">
-                                    <TextBox Width="96" Text="{Binding CustomAccentInput, UpdateSourceTrigger=PropertyChanged}" ToolTip="Custom hex color e.g. #A81E42" FlowDirection="LeftToRight" />
+                                    <TextBox Width="96" Text="{Binding CustomAccentInput, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:T settings.custom_hex_tip}" FlowDirection="LeftToRight" />
                                     <Button Content="{loc:T btn.apply}" Command="{Binding ApplyCustomAccentCommand}" Margin="6,0,0,0" Padding="9,5" FontSize="{DynamicResource FontSizeSmall}" />
                                 </StackPanel>
                             </WrapPanel>
@@ -1709,15 +1728,17 @@
                             <TextBlock Text="{loc:T settings.typography_card}" Style="{StaticResource SectionHeaderStyle}" />
 
                             <WrapPanel Margin="0,0,0,10">
-                                <StackPanel Width="170" Margin="0,0,14,8">
+                                <StackPanel Width="190" Margin="0,0,14,8">
                                     <TextBlock Text="{loc:T settings.text_size}" Style="{StaticResource FieldLabelStyle}" />
-                                    <ComboBox ItemsSource="{Binding TextSizePresets}" SelectedItem="{Binding SelectedTextSize}" />
+                                    <ComboBox ItemsSource="{Binding TextSizePresets}" SelectedItem="{Binding SelectedTextSize}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                 </StackPanel>
 
-                                <StackPanel Width="240" Margin="0,0,14,8">
+                                <StackPanel Width="255" Margin="0,0,14,8">
                                     <Grid>
-                                        <TextBlock Text="{loc:T settings.ui_scale}" Style="{StaticResource FieldLabelStyle}" />
-                                        <TextBlock Text="{Binding UiScaleLabel}" HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource AccentHoverBrush}" FontSize="{DynamicResource FontSizeSmall}" />
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{loc:T settings.ui_scale}" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding UiScaleLabel}" Margin="8,0,0,0" FontWeight="SemiBold" Foreground="{DynamicResource AccentHoverBrush}" FontSize="{DynamicResource FontSizeSmall}" />
                                     </Grid>
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -1751,9 +1772,10 @@
                             <TextBlock Text="{loc:T settings.defaults_card}" Style="{StaticResource SectionHeaderStyle}" />
 
                             <WrapPanel Margin="0,0,0,10">
-                                <StackPanel Width="260" Margin="0,0,14,8">
+                                <StackPanel Width="275" Margin="0,0,14,8">
                                     <TextBlock Text="{loc:T settings.token_estimator}" Style="{StaticResource FieldLabelStyle}" />
-                                    <ComboBox ItemsSource="{Binding TokenEstimatorKinds}" SelectedItem="{Binding TokenEstimator}" />
+                                    <ComboBox ItemsSource="{Binding TokenEstimatorKinds}" SelectedItem="{Binding TokenEstimator}"
+                                              ItemTemplate="{StaticResource LocalizedEnumItemTemplate}" />
                                 </StackPanel>
                                 <StackPanel Width="160" Margin="0,0,14,8">
                                     <TextBlock Text="{loc:T settings.max_parallelism}" Style="{StaticResource FieldLabelStyle}" />
