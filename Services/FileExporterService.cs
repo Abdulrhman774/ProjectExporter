@@ -383,10 +383,25 @@ public sealed class FileExporterService
 
         ScanResult scan;
         List<ScannedFileItem> filesToExport;
+        SelectionResolutionResult? selectionResult = null;
+        var selEstimator = TokenEstimatorFactory.Create(options.TokenEstimatorKind);
 
         if (options.PreselectedFiles is not null)
         {
-            filesToExport = SortFiles(options.PreselectedFiles.Where(f => f.IsSelected).ToList(), options.SortOrder);
+            if (SelectionResolver.HasAnyActiveSelection(options.SelectionsByRoot, resolvedPaths))
+            {
+                selectionResult = SelectionResolver.Resolve(
+                    options.PreselectedFiles,
+                    options.SelectionsByRoot,
+                    resolvedPaths,
+                    (rk, rel) => TryLoadManualScannedItem(rk, rel, options, selEstimator));
+                filesToExport = SortFiles(selectionResult.SelectedFiles, options.SortOrder);
+            }
+            else
+            {
+                filesToExport = SortFiles(options.PreselectedFiles.Where(f => f.IsSelected).ToList(), options.SortOrder);
+            }
+
             var fw = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var r in resolvedPaths.Where(Directory.Exists)) DetectRootFrameworks(r, fw);
             DetectFrameworksFromFiles(filesToExport, fw);
@@ -401,7 +416,7 @@ public sealed class FileExporterService
         else
         {
             scan = await ScanCoreAsync(options, progress, log, cancellationToken);
-            if (!scan.Success || scan.Files.Count == 0)
+            if (!scan.Success && !SelectionResolver.HasAnyActiveSelection(options.SelectionsByRoot, resolvedPaths))
             {
                 return new ExportFilesResult
                 {
@@ -420,7 +435,60 @@ public sealed class FileExporterService
                     Insights = scan.Insights
                 };
             }
-            filesToExport = scan.Files;
+
+            if (SelectionResolver.HasAnyActiveSelection(options.SelectionsByRoot, resolvedPaths))
+            {
+                selectionResult = SelectionResolver.Resolve(
+                    scan.Files,
+                    options.SelectionsByRoot,
+                    resolvedPaths,
+                    (rk, rel) => TryLoadManualScannedItem(rk, rel, options, selEstimator));
+                filesToExport = SortFiles(selectionResult.SelectedFiles, options.SortOrder);
+            }
+            else
+            {
+                filesToExport = scan.Files;
+            }
+        }
+
+        if (selectionResult is { HasActiveSelection: true })
+        {
+            Log(LogLevel.Info,
+                $"Selection applied ({selectionResult.EffectiveMode}): Manual exclusions applied: {selectionResult.ManualExclusionsApplied}, new files included: {selectionResult.NewFilesIncluded}, missing files: {selectionResult.MissingFilesCount}.");
+            if (selectionResult.MissingFilesCount > 0)
+            {
+                var sample = string.Join(", ", selectionResult.MissingRelativePaths.Take(5));
+                Log(LogLevel.Warning, $"Missing file(s) from selection (skipped, not an error): {sample}{(selectionResult.MissingFilesCount > 5 ? $" (+{selectionResult.MissingFilesCount - 5} more)" : "")}");
+            }
+        }
+
+        if (filesToExport.Count == 0)
+        {
+            var msg = selectionResult is { HasActiveSelection: true }
+                ? $"No files remain to export after applying your active selection (Manual exclusions applied: {selectionResult.ManualExclusionsApplied}, missing files: {selectionResult.MissingFilesCount})."
+                : (scan.WarningOrError ?? "No matching files found.");
+            Log(LogLevel.Warning, msg);
+            return new ExportFilesResult
+            {
+                Success = false,
+                WarningOrError = msg,
+                ManualExclusionsApplied = selectionResult?.ManualExclusionsApplied ?? 0,
+                NewFilesIncluded = selectionResult?.NewFilesIncluded ?? 0,
+                MissingFilesCount = selectionResult?.MissingFilesCount ?? 0,
+                MissingRelativePaths = selectionResult?.MissingRelativePaths ?? [],
+                HasActiveSelection = selectionResult?.HasActiveSelection ?? false,
+                SkippedBinary = scan.SkippedBinary,
+                SkippedLarge = scan.SkippedLarge,
+                SkippedLinks = scan.SkippedLinks,
+                SkippedGitIgnore = scan.SkippedGitIgnore,
+                SkippedSecrets = scan.SkippedSecrets,
+                SkippedMinified = scan.SkippedMinified,
+                SkippedDuplicates = scan.SkippedDuplicates,
+                SecretFindingsCount = scan.TotalSecretFindings,
+                AccessDenied = scan.AccessDenied,
+                OutputDirectory = outDir,
+                Insights = scan.Insights
+            };
         }
 
         // Instruction file handling
@@ -475,7 +543,7 @@ public sealed class FileExporterService
         {
             return await ExportRawPackCoreAsync(
                 options, scan, filesToExport, resolvedPaths, outDir, prefix, profileTag,
-                skippedInstructionFiles, progress, Log, cancellationToken);
+                skippedInstructionFiles, selectionResult, progress, Log, cancellationToken);
         }
 
         // ==================== TREE BUDGET (single TreeInOutput setting) ====================
@@ -990,6 +1058,11 @@ public sealed class FileExporterService
             SkippedMinified = scan.SkippedMinified,
             SkippedDuplicates = scan.SkippedDuplicates,
             SkippedInstructionFiles = skippedInstructionFiles,
+            ManualExclusionsApplied = selectionResult?.ManualExclusionsApplied ?? 0,
+            NewFilesIncluded = selectionResult?.NewFilesIncluded ?? 0,
+            MissingFilesCount = selectionResult?.MissingFilesCount ?? 0,
+            MissingRelativePaths = selectionResult?.MissingRelativePaths ?? [],
+            HasActiveSelection = selectionResult?.HasActiveSelection ?? false,
             SecretFindingsCount = scan.TotalSecretFindings,
             AccessDenied = scan.AccessDenied,
             ReadErrors = readErrors,
@@ -998,6 +1071,49 @@ public sealed class FileExporterService
             Overhead = overhead,
             ProfileWarnings = profileWarnings
         };
+    }
+
+    private ScannedFileItem? TryLoadManualScannedItem(
+        string rootKey,
+        string relPath,
+        ExportFilesOptions options,
+        ITokenEstimator estimator)
+    {
+        try
+        {
+            var fullPath = Path.Combine(rootKey, relPath.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(fullPath)) return null;
+            var fi = new FileInfo(fullPath);
+            if (IsBinaryFile(fullPath)) return null;
+            var (text, encName) = EncodingDetector.ReadAllTextSmart(fullPath);
+            int lines = CountLines(text);
+            int tokens = estimator.EstimateTokens(text);
+            string sha256 = ComputeSha256(text);
+            bool isSecretByName = options.SecretMode != SecretProtectionMode.Off && _secretDetector.IsSensitiveFileName(fullPath);
+            var findings = options.SecretMode != SecretProtectionMode.Off ? _secretDetector.ScanContent(fullPath, text) : [];
+            if (isSecretByName) findings.Insert(0, new SecretFinding("Sensitive Filename", fullPath, IsFileNameMatch: true));
+            return new ScannedFileItem
+            {
+                IsSelected = true,
+                FullPath = fullPath,
+                RelativePath = SelectionResolver.NormalizeRelativePath(relPath),
+                RootPath = rootKey,
+                Extension = Path.GetExtension(fullPath).ToLowerInvariant(),
+                SizeBytes = fi.Length,
+                LineCount = lines,
+                EstimatedTokens = tokens,
+                EncodingName = encName,
+                Sha256 = sha256,
+                LastModifiedUtc = fi.LastWriteTimeUtc,
+                IsSecretByName = isSecretByName,
+                SecretFindings = findings,
+                Status = isSecretByName ? "Secret (Name)" : findings.Count > 0 ? "Secret (Content)" : "Manual"
+            };
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private async Task<ExportFilesResult> ExportRawPackCoreAsync(
@@ -1009,6 +1125,7 @@ public sealed class FileExporterService
         string prefix,
         string? profileTag,
         int skippedInstructionFiles,
+        SelectionResolutionResult? selectionResult,
         IProgress<ExportProgress>? progress,
         Action<LogLevel, string> log,
         CancellationToken ct)
@@ -1155,6 +1272,11 @@ public sealed class FileExporterService
             SkippedMinified = scan.SkippedMinified,
             SkippedDuplicates = scan.SkippedDuplicates,
             SkippedInstructionFiles = skippedInstructionFiles,
+            ManualExclusionsApplied = selectionResult?.ManualExclusionsApplied ?? 0,
+            NewFilesIncluded = selectionResult?.NewFilesIncluded ?? 0,
+            MissingFilesCount = selectionResult?.MissingFilesCount ?? 0,
+            MissingRelativePaths = selectionResult?.MissingRelativePaths ?? [],
+            HasActiveSelection = selectionResult?.HasActiveSelection ?? false,
             SecretFindingsCount = scan.TotalSecretFindings,
             AccessDenied = scan.AccessDenied,
             ReadErrors = readErrors,

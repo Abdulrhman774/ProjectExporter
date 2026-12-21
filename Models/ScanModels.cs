@@ -42,6 +42,41 @@ public sealed class ScannedFileItem : INotifyPropertyChanged
     public string WarningTooltip { get; init; } = string.Empty;
     public bool IsSuspicious => !string.IsNullOrEmpty(WarningTooltip);
 
+    private bool _isNewSinceLastPreview;
+    public bool IsNewSinceLastPreview
+    {
+        get => _isNewSinceLastPreview;
+        set
+        {
+            if (_isNewSinceLastPreview != value)
+            {
+                _isNewSinceLastPreview = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectionBadge));
+            }
+        }
+    }
+
+    private bool _isManuallyExcluded;
+    public bool IsManuallyExcluded
+    {
+        get => _isManuallyExcluded;
+        set
+        {
+            if (_isManuallyExcluded != value)
+            {
+                _isManuallyExcluded = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectionBadge));
+            }
+        }
+    }
+
+    public string SelectionBadge =>
+        IsNewSinceLastPreview ? "NEW" :
+        IsManuallyExcluded ? "Excluded" :
+        string.Empty;
+
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

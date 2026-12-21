@@ -31,6 +31,239 @@ public sealed class ExportFilesViewModel : ObservableObject
     public ObservableCollection<TargetProfile> TargetProfiles { get; } = [];
     public ObservableCollection<string> TaskTemplates { get; } = [];
 
+    // ==================== UNIFIED PER-ROOT SELECTION STATE (PHASE 2) ====================
+    public Dictionary<string, RootSelectionState> SelectionsByRoot { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    private int _lastScannedTotalCount;
+    private int _lastSelectedCount;
+
+    public bool HasActiveSelection => SelectionResolver.HasAnyActiveSelection(SelectionsByRoot, SourcePaths);
+
+    public SelectionMode ActiveSelectionMode
+    {
+        get
+        {
+            foreach (var r in SourcePaths)
+            {
+                if (SelectionResolver.TryGetRootState(SelectionsByRoot, r, out var st) && st is { IsActive: true, Mode: SelectionMode.ExactList })
+                    return SelectionMode.ExactList;
+            }
+            return SelectionMode.Exclusion;
+        }
+    }
+
+    public string SelectionModeButtonText => ActiveSelectionMode == SelectionMode.ExactList ? "Mode: Exact" : "Mode: Exclusion";
+
+    public string SelectionBannerText
+    {
+        get
+        {
+            if (!HasActiveSelection) return string.Empty;
+            var activeStates = SourcePaths
+                .Select(r => SelectionResolver.TryGetRootState(SelectionsByRoot, r, out var st) ? st : null)
+                .Where(st => st is { IsActive: true })
+                .Cast<RootSelectionState>()
+                .ToList();
+
+            if (ActiveSelectionMode == SelectionMode.ExactList)
+            {
+                int exactCount = activeStates.Sum(s => s.ExactRelativePaths.Count);
+                return _lastScannedTotalCount > 0
+                    ? $"Selection active: {exactCount} of {_lastScannedTotalCount} files (Exact list mode)"
+                    : $"Selection active: {exactCount} file(s) (Exact list mode)";
+            }
+
+            int excluded = activeStates.Sum(s => s.ExcludedRelativePaths.Count);
+            int included = activeStates.Sum(s => s.IncludedRelativePaths.Count);
+            if (_lastScannedTotalCount > 0)
+                return $"Selection active: {_lastSelectedCount} of {_lastScannedTotalCount} files ({excluded} manually excluded)";
+            return included > 0
+                ? $"Selection active: {excluded} manually excluded, {included} manually included"
+                : $"Selection active: {excluded} manually excluded";
+        }
+    }
+
+    public void NotifySelectionChanged()
+    {
+        OnPropertyChanged(nameof(HasActiveSelection));
+        OnPropertyChanged(nameof(ActiveSelectionMode));
+        OnPropertyChanged(nameof(SelectionModeButtonText));
+        OnPropertyChanged(nameof(SelectionBannerText));
+    }
+
+    public void UpdatePreviewCounts(int selectedCount, int totalCount)
+    {
+        _lastSelectedCount = selectedCount;
+        _lastScannedTotalCount = totalCount;
+        NotifySelectionChanged();
+    }
+
+    public void SyncSelectionFromPreview(IReadOnlyList<ScannedFileItem> previewItems, bool updateKnownSnapshot = false)
+    {
+        var byRoot = previewItems.GroupBy(
+            f => SelectionResolver.NormalizeRootKey(string.IsNullOrWhiteSpace(f.RootPath) ? Path.GetDirectoryName(f.FullPath) ?? "" : f.RootPath),
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var group in byRoot)
+        {
+            var rk = group.Key;
+            if (string.IsNullOrEmpty(rk)) continue;
+            if (!SelectionsByRoot.TryGetValue(rk, out var state))
+            {
+                state = new RootSelectionState { Mode = SelectionMode.Exclusion };
+                SelectionsByRoot[rk] = state;
+            }
+
+            if (updateKnownSnapshot)
+                state.KnownRelativePaths = [.. group.Select(f => SelectionResolver.NormalizeRelativePath(f.RelativePath)).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+            if (state.Mode == SelectionMode.ExactList)
+            {
+                state.ExactRelativePaths = [.. group.Where(f => f.IsSelected).Select(f => SelectionResolver.NormalizeRelativePath(f.RelativePath)).Distinct(StringComparer.OrdinalIgnoreCase)];
+            }
+            else
+            {
+                state.ExcludedRelativePaths = [.. group.Where(f => !f.IsSelected).Select(f => SelectionResolver.NormalizeRelativePath(f.RelativePath)).Distinct(StringComparer.OrdinalIgnoreCase)];
+                foreach (var item in group) item.IsManuallyExcluded = !item.IsSelected;
+            }
+            state.LastUpdatedUtc = DateTime.UtcNow;
+        }
+
+        _lastScannedTotalCount = previewItems.Count;
+        _lastSelectedCount = previewItems.Count(f => f.IsSelected);
+        NotifySelectionChanged();
+    }
+
+    public void SwitchToExactListFromPreview(IReadOnlyList<ScannedFileItem> previewItems)
+    {
+        var byRoot = previewItems.GroupBy(
+            f => SelectionResolver.NormalizeRootKey(string.IsNullOrWhiteSpace(f.RootPath) ? Path.GetDirectoryName(f.FullPath) ?? "" : f.RootPath),
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var group in byRoot)
+        {
+            var rk = group.Key;
+            if (string.IsNullOrEmpty(rk)) continue;
+            SelectionsByRoot[rk] = new RootSelectionState
+            {
+                Mode = SelectionMode.ExactList,
+                ExactRelativePaths = [.. group.Where(f => f.IsSelected).Select(f => SelectionResolver.NormalizeRelativePath(f.RelativePath)).Distinct(StringComparer.OrdinalIgnoreCase)],
+                KnownRelativePaths = [.. group.Select(f => SelectionResolver.NormalizeRelativePath(f.RelativePath)).Distinct(StringComparer.OrdinalIgnoreCase)],
+                LastUpdatedUtc = DateTime.UtcNow
+            };
+        }
+
+        _lastScannedTotalCount = previewItems.Count;
+        _lastSelectedCount = previewItems.Count(f => f.IsSelected);
+        NotifySelectionChanged();
+    }
+
+    public void SetExactSelectionFromPickedPaths(IReadOnlyList<string> fullPaths)
+    {
+        var normalizedRoots = SourcePaths.Select(SelectionResolver.NormalizeRootKey).Where(r => r.Length > 0).ToList();
+        var grouped = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var fp in fullPaths)
+        {
+            var fullNorm = SelectionResolver.NormalizeRootKey(fp);
+            string? matchedRoot = normalizedRoots.FirstOrDefault(r =>
+                fullNorm.StartsWith(r + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+                fullNorm.Equals(r, StringComparison.OrdinalIgnoreCase));
+            matchedRoot ??= Path.GetDirectoryName(fullNorm) ?? fullNorm;
+
+            if (!grouped.TryGetValue(matchedRoot, out var rels))
+            {
+                rels = [];
+                grouped[matchedRoot] = rels;
+            }
+            var rel = fullNorm.Equals(matchedRoot, StringComparison.OrdinalIgnoreCase)
+                ? Path.GetFileName(fullNorm)
+                : SelectionResolver.NormalizeRelativePath(Path.GetRelativePath(matchedRoot, fullNorm));
+            if (!string.IsNullOrEmpty(rel)) rels.Add(rel);
+        }
+
+        foreach (var (rk, rels) in grouped)
+        {
+            SelectionsByRoot[rk] = new RootSelectionState
+            {
+                Mode = SelectionMode.ExactList,
+                ExactRelativePaths = [.. rels.Distinct(StringComparer.OrdinalIgnoreCase)],
+                LastUpdatedUtc = DateTime.UtcNow
+            };
+        }
+
+        _lastScannedTotalCount = 0;
+        _lastSelectedCount = fullPaths.Count;
+        NotifySelectionChanged();
+    }
+
+    public void SetSelectionModeForActiveRoots(SelectionMode targetMode, IReadOnlyList<ScannedFileItem>? previewItems = null)
+    {
+        if (targetMode == SelectionMode.ExactList && previewItems is { Count: > 0 })
+        {
+            SwitchToExactListFromPreview(previewItems);
+            return;
+        }
+
+        foreach (var r in SourcePaths)
+        {
+            var rk = SelectionResolver.NormalizeRootKey(r);
+            if (string.IsNullOrEmpty(rk)) continue;
+            if (!SelectionsByRoot.TryGetValue(rk, out var st))
+            {
+                if (targetMode == SelectionMode.ExactList)
+                {
+                    st = new RootSelectionState { Mode = SelectionMode.ExactList, LastUpdatedUtc = DateTime.UtcNow };
+                    SelectionsByRoot[rk] = st;
+                }
+                continue;
+            }
+
+            if (targetMode == SelectionMode.Exclusion && st.Mode == SelectionMode.ExactList)
+            {
+                st.Mode = SelectionMode.Exclusion;
+                if (previewItems is { Count: > 0 })
+                {
+                    var rootItems = previewItems.Where(f => SelectionResolver.NormalizeRootKey(f.RootPath).Equals(rk, StringComparison.OrdinalIgnoreCase)).ToList();
+                    st.ExcludedRelativePaths = [.. rootItems.Where(f => !f.IsSelected).Select(f => SelectionResolver.NormalizeRelativePath(f.RelativePath)).Distinct(StringComparer.OrdinalIgnoreCase)];
+                }
+                st.LastUpdatedUtc = DateTime.UtcNow;
+            }
+            else if (targetMode == SelectionMode.ExactList && st.Mode == SelectionMode.Exclusion)
+            {
+                st.Mode = SelectionMode.ExactList;
+                if (st.ExactRelativePaths.Count == 0 && st.KnownRelativePaths.Count > 0)
+                {
+                    var ex = new HashSet<string>(st.ExcludedRelativePaths, StringComparer.OrdinalIgnoreCase);
+                    st.ExactRelativePaths = [.. st.KnownRelativePaths.Where(k => !ex.Contains(k))];
+                }
+                st.LastUpdatedUtc = DateTime.UtcNow;
+            }
+        }
+        NotifySelectionChanged();
+    }
+
+    public Dictionary<string, RootSelectionState> ClearSelectionAndGetSnapshot()
+    {
+        var snapshot = SelectionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+        SelectionsByRoot.Clear();
+        _lastSelectedCount = _lastScannedTotalCount;
+        NotifySelectionChanged();
+        return snapshot;
+    }
+
+    public void RestoreSelectionSnapshot(Dictionary<string, RootSelectionState> snapshot)
+    {
+        SelectionsByRoot = snapshot.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+        NotifySelectionChanged();
+    }
+
+    public void SetSelectionsFromDictionary(Dictionary<string, RootSelectionState> selections)
+    {
+        SelectionsByRoot = selections.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+        NotifySelectionChanged();
+    }
+
     public IReadOnlyList<string> DefaultExcludedDirectories => Defaults.ExcludedDirectories;
     public IReadOnlyList<ExtensionOption> QuickExtensionOptions => Defaults.QuickExtensionOptions;
     public IReadOnlyList<SplitMode> SplitModes { get; } = [SplitMode.ByFileCount, SplitMode.ByMaxTokens, SplitMode.ByMaxSizeMb, SplitMode.ByFolder];
@@ -1210,6 +1443,9 @@ public sealed class ExportFilesViewModel : ObservableObject
             GitDiffSeparateFile = s.GitDiffSeparateFile;
             SkipIfUnchanged = s.SkipIfUnchanged;
             TreeInSeparateFile = s.TreeInSeparateFile;
+            SelectionsByRoot = s.SelectionsByRoot is { Count: > 0 }
+                ? s.SelectionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase);
 
             _manualOverrides.Clear();
             foreach (var ov in s.ManualOverrides) _manualOverrides.Add(ov);
@@ -1321,7 +1557,8 @@ public sealed class ExportFilesViewModel : ObservableObject
         IncludeGitDiff = IncludeGitDiff,
         GitDiffSeparateFile = GitDiffSeparateFile,
         SkipIfUnchanged = SkipIfUnchanged,
-        TreeInSeparateFile = TreeInSeparateFile
+        TreeInSeparateFile = TreeInSeparateFile,
+        SelectionsByRoot = SelectionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase)
     };
 
     public void ApplyPreset(Preset preset)
@@ -1356,6 +1593,10 @@ public sealed class ExportFilesViewModel : ObservableObject
             SecretMode = preset.SecretMode;
             SortOrder = preset.SortOrder;
             if (!string.IsNullOrWhiteSpace(preset.TaskInstructions)) TaskInstructions = preset.TaskInstructions;
+            if (preset.SelectionsByRoot is { Count: > 0 })
+                SelectionsByRoot = preset.SelectionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+            else
+                SelectionsByRoot.Clear();
 
             _manualOverrides.Clear();
             foreach (var ov in preset.ManualOverrides) _manualOverrides.Add(ov);
@@ -1473,7 +1714,10 @@ public sealed class ExportFilesViewModel : ObservableObject
             SkipIfUnchanged = SkipIfUnchanged,
             MaxParallelism = maxParallelism,
             TokenEstimatorKind = estimatorKind,
-            PreselectedFiles = preselected
+            PreselectedFiles = preselected,
+            SelectionsByRoot = SelectionsByRoot.Count > 0
+                ? SelectionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase)
+                : null
         };
         validationError = null;
         return true;

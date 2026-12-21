@@ -81,6 +81,7 @@ public sealed class ExportFilesOptions
 
     // Optional: used by Dry Run ("Export Selected") or Export All (prepended tree)
     public IReadOnlyList<ScannedFileItem>? PreselectedFiles { get; init; }
+    public Dictionary<string, RootSelectionState>? SelectionsByRoot { get; init; }
     public string? PrependHeaderText { get; init; }
 }
 
@@ -126,6 +127,11 @@ public sealed class ExportFilesResult
     public int SkippedMinified { get; init; }
     public int SkippedDuplicates { get; init; }
     public int SkippedInstructionFiles { get; init; }
+    public int ManualExclusionsApplied { get; init; }
+    public int NewFilesIncluded { get; init; }
+    public int MissingFilesCount { get; init; }
+    public IReadOnlyList<string> MissingRelativePaths { get; init; } = [];
+    public bool HasActiveSelection { get; init; }
     public int SecretFindingsCount { get; init; }
     public int AccessDenied { get; init; }
     public int ReadErrors { get; init; }

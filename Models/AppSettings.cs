@@ -54,6 +54,7 @@ public sealed class Preset
     public FileSortOrder SortOrder { get; set; } = FileSortOrder.ByPath;
     public bool IncludeFiles { get; set; } = true;
     public string TaskInstructions { get; set; } = string.Empty;
+    public Dictionary<string, RootSelectionState> SelectionsByRoot { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class ExportFilesSettings
@@ -126,6 +127,7 @@ public sealed class ExportFilesSettings
     public bool GitDiffSeparateFile { get; set; }
     public bool SkipIfUnchanged { get; set; }
     public bool TreeInSeparateFile { get; set; }
+    public Dictionary<string, RootSelectionState> SelectionsByRoot { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class ExportStructureSettings
@@ -165,7 +167,7 @@ public sealed class ExportStructureSettings
 
 public sealed class AppSettings
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     public int SettingsVersion { get; set; } = CurrentVersion;
     public ThemeMode Theme { get; set; } = ThemeMode.System;

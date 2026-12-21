@@ -87,6 +87,7 @@ public sealed class SettingsService
         s.ExportFiles.Metadata ??= new HeaderMetadataOptions();
         s.ExportFiles.IncludeGlobs ??= [];
         s.ExportFiles.ManualOverrides ??= [];
+        s.ExportFiles.SelectionsByRoot ??= new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase);
         s.ExportStructure ??= new ExportStructureSettings();
         s.ExportStructure.IncludeGlobs ??= [];
         s.Presets ??= Defaults.CreateDefaultPresets();
@@ -161,8 +162,18 @@ public sealed class SettingsService
             s.ExportFiles.LimitEnforcement = !hasManualLimitOverride && s.ExportFiles.ReadingMode != ProfileReadingMode.InlineContext
                 ? LimitEnforcementMode.SoftWarningsOnly
                 : LimitEnforcementMode.Strict;
-
-            s.SettingsVersion = AppSettings.CurrentVersion;
         }
+
+        if (s.SettingsVersion < 8)
+        {
+            s.ExportFiles.SelectionsByRoot ??= new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in s.Presets)
+                p.SelectionsByRoot ??= new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        // Prune removed-root selections older than 30 days
+        SelectionResolver.PruneStaleRoots(s.ExportFiles.SelectionsByRoot, s.ExportFiles.SourcePaths, maxAgeDays: 30);
+
+        s.SettingsVersion = AppSettings.CurrentVersion;
     }
 }

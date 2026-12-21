@@ -12,7 +12,7 @@ void Assert(bool cond, string message)
     if (!cond) throw new Exception("ASSERTION FAILED: " + message);
 }
 
-Console.WriteLine("Running ProjectExporter Phase 1a/1b full self-test suite (20 suites + 10 golden baselines)...\n");
+Console.WriteLine("Running ProjectExporter Phase 2 full self-test suite (21 suites + 10 golden baselines)...\n");
 
 string FindRepoRoot()
 {
@@ -1020,7 +1020,7 @@ try
         v6Keep.ExportFiles.TreePlacement = StructureTreePlacement.SeparateFile;
         v6Keep.ExportFiles.TreeInOutput = TreeInOutputMode.Full;
         SettingsService.MigrateIfNeeded(v6Keep);
-        Assert(v6Keep.SettingsVersion == 7 && v6Keep.ExportFiles.TargetProfileId == "deepseek" && v6Keep.ExportFiles.TreeInOutput == TreeInOutputMode.SeparateTreeFile,
+        Assert(v6Keep.SettingsVersion == AppSettings.CurrentVersion && v6Keep.ExportFiles.TargetProfileId == "deepseek" && v6Keep.ExportFiles.TreeInOutput == TreeInOutputMode.SeparateTreeFile,
             "v6->v7 keeps user's deepseek profile and merges TreePlacement+TreeInOutput");
 
         var v6Custom = new AppSettings { SettingsVersion = 6 };
@@ -1084,7 +1084,7 @@ try
             var migratedSettings = sSvc.Load();
             var migratedProfiles = pSvc.LoadProfiles();
 
-            Assert(File.Exists(sPath + ".pre-v7.bak"), "One-time settings.json.pre-v7.bak created before migration");
+            Assert(File.Exists(sPath + $".pre-v{AppSettings.CurrentVersion}.bak"), $"One-time settings.json.pre-v{AppSettings.CurrentVersion}.bak created before migration");
             Assert(File.Exists(pPath + ".pre-v4.bak"), "One-time profiles.json.pre-v4.bak created before migration");
             Assert(migratedSettings.ExportFiles.TargetProfileId == "none", "v6 custom mapped to none");
             Assert(migratedSettings.ExportFiles.TreeInOutput == TreeInOutputMode.Full && migratedSettings.ExportFiles.IncludeFileOfMHeader,
@@ -1257,7 +1257,173 @@ try
         Console.WriteLine("[PASS] 20. V1 Migration Fidelity (.pre-v7/.pre-v4 .bak + byte-identical v6 custom/deepseek) & V2 Expanded HEAD Goldens (0 diffs!)");
     }
 
-    Console.WriteLine("\nALL 20 SELF-TEST SUITES PASSED!");
+    // ==================== SUITE 21: PHASE 2 UNIFIED SELECTION MODEL ====================
+    {
+        var p2Dir = Path.Combine(tmpRoot, "p2_sel");
+        var rootA = Path.Combine(p2Dir, "RootA");
+        var rootB = Path.Combine(p2Dir, "RootB");
+        Directory.CreateDirectory(Path.Combine(rootA, "src"));
+        Directory.CreateDirectory(Path.Combine(rootB, "lib"));
+        File.WriteAllText(Path.Combine(rootA, "src", "Alpha.cs"), "public class Alpha {}\n");
+        File.WriteAllText(Path.Combine(rootA, "src", "Beta.cs"), "public class Beta {}\n");
+        File.WriteAllText(Path.Combine(rootA, "README.md"), "# RootA\n");
+        File.WriteAllText(Path.Combine(rootB, "lib", "One.cs"), "public class One {}\n");
+        File.WriteAllText(Path.Combine(rootB, "lib", "Two.cs"), "public class Two {}\n");
+
+        var expSvc = new FileExporterService();
+        var rootAKey = SelectionResolver.NormalizeRootKey(rootA);
+        var rootBKey = SelectionResolver.NormalizeRootKey(rootB);
+
+        // 21a. Run vs Export Selected produce IDENTICAL file sets when Beta.cs is manually excluded
+        var selExclusion = new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase)
+        {
+            [rootAKey] = new RootSelectionState
+            {
+                Mode = SelectionMode.Exclusion,
+                ExcludedRelativePaths = ["src/Beta.cs"],
+                KnownRelativePaths = ["README.md", "src/Alpha.cs", "src/Beta.cs"]
+            }
+        };
+
+        var outRun = Path.Combine(p2Dir, "out_run");
+        var outSel = Path.Combine(p2Dir, "out_sel");
+        var baseScan = await expSvc.ScanAsync(new ExportFilesOptions { SourcePaths = [rootA], Extensions = [".cs", ".md"], RespectGitIgnore = false });
+        Assert(baseScan.Files.Count == 3, "21a baseline scan count");
+
+        var resRun = await expSvc.ExportAsync(new ExportFilesOptions
+        {
+            SourcePaths = [rootA], Extensions = [".cs", ".md"], RespectGitIgnore = false,
+            SelectionsByRoot = selExclusion, OutputDirectory = outRun, OutputPrefix = "Sel",
+            Metadata = new HeaderMetadataOptions { UseRelativePaths = true }
+        });
+        var resExportSel = await expSvc.ExportAsync(new ExportFilesOptions
+        {
+            SourcePaths = [rootA], Extensions = [".cs", ".md"], RespectGitIgnore = false,
+            PreselectedFiles = baseScan.Files, SelectionsByRoot = selExclusion, OutputDirectory = outSel, OutputPrefix = "Sel",
+            Metadata = new HeaderMetadataOptions { UseRelativePaths = true }
+        });
+
+        Assert(resRun.Success && resExportSel.Success, "21a both succeeded");
+        Assert(resRun.FilesExported == 2 && resExportSel.FilesExported == 2, "21a both exported 2 files");
+        Assert(resRun.ManualExclusionsApplied == 1 && resExportSel.ManualExclusionsApplied == 1, "21a manual exclusions count == 1");
+        Assert(File.ReadAllText(resRun.CreatedFiles[0].FilePath) == File.ReadAllText(resExportSel.CreatedFiles[0].FilePath),
+            "21a Run vs Export Selected must be byte-identical");
+        Assert(!File.ReadAllText(resRun.CreatedFiles[0].FilePath).Contains("Beta.cs"), "21a Beta.cs excluded");
+
+        // 21b. Exclusion vs Exact mode with NEW file + MISSING file + RENAMED file
+        File.WriteAllText(Path.Combine(rootA, "src", "Gamma.cs"), "public class Gamma {}\n"); // new file on disk
+        File.Delete(Path.Combine(rootA, "src", "Alpha.cs")); // simulate rename Alpha -> AlphaRenamed
+        File.WriteAllText(Path.Combine(rootA, "src", "AlphaRenamed.cs"), "public class AlphaRenamed {}\n");
+
+        var resExAfterChange = await expSvc.ExportAsync(new ExportFilesOptions
+        {
+            SourcePaths = [rootA], Extensions = [".cs", ".md"], RespectGitIgnore = false,
+            SelectionsByRoot = selExclusion, OutputDirectory = Path.Combine(p2Dir, "out_ex_new"), OutputPrefix = "ExNew"
+        });
+        Assert(resExAfterChange.Success && resExAfterChange.FilesExported == 3, "21b Exclusion includes README + Gamma + AlphaRenamed");
+        Assert(resExAfterChange.NewFilesIncluded == 2, $"21b Exclusion flags 2 NEW files (Gamma & AlphaRenamed), got {resExAfterChange.NewFilesIncluded}");
+
+        var selExact = new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase)
+        {
+            [rootAKey] = new RootSelectionState
+            {
+                Mode = SelectionMode.ExactList,
+                ExactRelativePaths = ["README.md", "src/Alpha.cs"] // Alpha.cs is now missing on disk!
+            }
+        };
+        var resExactAfterChange = await expSvc.ExportAsync(new ExportFilesOptions
+        {
+            SourcePaths = [rootA], Extensions = [".cs", ".md"], RespectGitIgnore = false,
+            SelectionsByRoot = selExact, OutputDirectory = Path.Combine(p2Dir, "out_exact"), OutputPrefix = "Exact"
+        });
+        Assert(resExactAfterChange.Success && resExactAfterChange.FilesExported == 1, "21b Exact exports ONLY README.md (not Gamma/AlphaRenamed)");
+        Assert(resExactAfterChange.MissingFilesCount == 1 && resExactAfterChange.MissingRelativePaths.Contains("src/Alpha.cs"),
+            "21b Exact reports missing Alpha.cs cleanly without error");
+
+        // 21c. Zero files remaining blocks export with friendly message
+        var selEmpty = new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase)
+        {
+            [rootAKey] = new RootSelectionState { Mode = SelectionMode.ExactList, ExactRelativePaths = ["does/not/exist.cs"] }
+        };
+        var resZero = await expSvc.ExportAsync(new ExportFilesOptions
+        {
+            SourcePaths = [rootA], Extensions = [".cs", ".md"], RespectGitIgnore = false,
+            SelectionsByRoot = selEmpty, OutputDirectory = Path.Combine(p2Dir, "out_zero"), OutputPrefix = "Zero"
+        });
+        Assert(!resZero.Success && (resZero.WarningOrError?.Contains("No files remain", StringComparison.OrdinalIgnoreCase) ?? false),
+            "21c 0 files remaining blocks export with friendly message");
+
+        // 21d. Two roots with independent selections (RootA = Exclusion, RootB = ExactList) + Raw Pack + Export All
+        var dualSel = new Dictionary<string, RootSelectionState>(StringComparer.OrdinalIgnoreCase)
+        {
+            [rootAKey] = new RootSelectionState { Mode = SelectionMode.Exclusion, ExcludedRelativePaths = ["src/Beta.cs", "src/Gamma.cs"] },
+            [rootBKey] = new RootSelectionState { Mode = SelectionMode.ExactList, ExactRelativePaths = ["lib/One.cs"] }
+        };
+        var resRaw = await expSvc.ExportAsync(new ExportFilesOptions
+        {
+            SourcePaths = [rootA, rootB], Extensions = [".cs", ".md"], RespectGitIgnore = false,
+            DeliveryMode = ExportDeliveryMode.RawPack, RawPackCreateZip = false,
+            SelectionsByRoot = dualSel, OutputDirectory = Path.Combine(p2Dir, "out_raw"), OutputPrefix = "Dual"
+        });
+        Assert(resRaw.Success && resRaw.FilesExported == 3, $"21d RawPack dual-root expected 3 files (README+AlphaRenamed+One), got {resRaw.FilesExported}");
+
+        var allSvc = new ExportAllService();
+        var resAll = await allSvc.ExportAllAsync(new ExportAllOptions
+        {
+            FilesOptions = new ExportFilesOptions
+            {
+                SourcePaths = [rootA, rootB], Extensions = [".cs", ".md"], RespectGitIgnore = false,
+                SelectionsByRoot = dualSel, OutputDirectory = Path.Combine(p2Dir, "out_all"), OutputPrefix = "DualAll"
+            },
+            IncludeFilesInTree = true
+        });
+        Assert(resAll.Success && resAll.FilesResult?.FilesExported == 3, "21d ExportAll uses same SelectionResolver");
+
+        // 21e. Persistence round-trip (v7 -> v8 migration + .pre-v8.bak + 30-day stale root pruning + Preset/History round-trip)
+        var v7Path = Path.Combine(p2Dir, "settings_v7.json");
+        File.WriteAllText(v7Path, """{ "SettingsVersion": 7, "ExportFiles": { "TargetProfileId": "none", "SourcePaths": ["C:\\Active"] } }""");
+        var v7Svc = new SettingsService(v7Path);
+        var mig8 = v7Svc.Load();
+        Assert(File.Exists(v7Path + ".pre-v8.bak"), "21e .pre-v8.bak backup created");
+        Assert(mig8.SettingsVersion == AppSettings.CurrentVersion && mig8.ExportFiles.SelectionsByRoot is not null, "21e v7->v8 migrated");
+
+        mig8.ExportFiles.SelectionsByRoot![rootAKey] = selExclusion[rootAKey].Clone();
+        mig8.ExportFiles.SelectionsByRoot[SelectionResolver.NormalizeRootKey(Path.Combine(p2Dir, "OldRemovedRoot"))] = new RootSelectionState
+        {
+            Mode = SelectionMode.Exclusion, ExcludedRelativePaths = ["stale.cs"], LastUpdatedUtc = DateTime.UtcNow.AddDays(-45)
+        };
+        mig8.ExportFiles.SourcePaths = [rootA];
+        mig8.Presets.Add(new Preset { Name = "P2Preset", SelectionsByRoot = new(dualSel, StringComparer.OrdinalIgnoreCase) });
+        mig8.History.Add(new HistoryEntry { ToolName = "Export Files", FilesSnapshot = mig8.ExportFiles });
+        v7Svc.Save(mig8);
+
+        var reloaded8 = v7Svc.Load();
+        Assert(reloaded8.ExportFiles.SelectionsByRoot.ContainsKey(rootAKey), "21e active root selection persisted");
+        Assert(reloaded8.ExportFiles.SelectionsByRoot.Count == 1, "21e stale root older than 30 days pruned");
+        Assert(reloaded8.Presets.Any(p => p.Name == "P2Preset" && p.SelectionsByRoot.Count == 2), "21e preset selection round-trip");
+        Assert(reloaded8.History[0].FilesSnapshot?.SelectionsByRoot.ContainsKey(rootAKey) == true, "21e history selection round-trip");
+
+        // 21f. CLI --selection <file.json> validation & headless BuildEffectiveFilesOptions
+        var badSelPath = Path.Combine(p2Dir, "bad_sel.json");
+        File.WriteAllText(badSelPath, """{ "mode": "exact", "files": ["../escape.cs"] }""");
+        Assert(!SelectionResolver.TryLoadSelectionFile(badSelPath, out _, out var badErr) && badErr is not null, "21f traversal path rejected");
+
+        var goodSelPath = Path.Combine(p2Dir, "good_sel.json");
+        SelectionResolver.SaveSelectionFile(goodSelPath, new SelectionFileDto { Mode = "exact", Files = ["README.md"] });
+        var cliArgs = CliArguments.Parse([rootA, "--selection", goodSelPath, "--run", "--silent"]);
+        var cliOpt = CliRunner.BuildEffectiveFilesOptions(cliArgs, new AppSettings(), TargetProfileService.CreateBuiltInProfiles());
+        Assert(cliOpt.SelectionsByRoot is { Count: 1 } && cliOpt.SelectionsByRoot.Values.First().Mode == SelectionMode.ExactList, "21f CLI --selection applied");
+
+        // 21g. Conflict checker + Effective Settings know about active Exact selection
+        var selConflicts = ExportConflictChecker.DetectConflicts(cliOpt);
+        Assert(selConflicts.Any(c => c.Code == "CONFLICT_EXACT_SELECTION_MODE"), "21g Exact mode conflict warning emitted");
+        var effSelRows = ExportConflictChecker.BuildEffectiveSettings(cliOpt, null, cliOverrides: ["selection"]);
+        Assert(effSelRows.Any(r => r.Category == "Selection" && r.Value.Contains("Exact list") && r.Source == "CLI flag"), "21g EffectiveSettings includes Selection row");
+
+        Console.WriteLine("[PASS] 21. Phase 2 Unified Selection Model (Run==ExportSelected, Exclusion/Exact, NEW/Missing/Renamed, 2 roots, RawPack/ExportAll, v8 migration/prune, CLI --selection)");
+    }
+
+    Console.WriteLine("\nALL 21 SELF-TEST SUITES PASSED!");
 }
 finally
 {

@@ -227,10 +227,29 @@
                             Background="{DynamicResource AccentSubtleBrush}"
                             BorderBrush="{DynamicResource AccentBrush}"
                             Padding="12,7"
-                            Margin="0,0,0,12"
+                            Margin="0,0,0,10"
                             ToolTip="Click to jump to the Target Model Profile card at the bottom">
                         <TextBlock Text="{Binding FilesVm.CompactProfileSummary}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     </Button>
+
+                    <!-- ACTIVE SELECTION BANNER (visible only when a selection is active) -->
+                    <Border Visibility="{Binding FilesVm.HasActiveSelection, Converter={StaticResource BoolToVis}}"
+                            Background="{DynamicResource WarningBgBrush}" BorderBrush="{DynamicResource WarningBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding FilesVm.SelectionBannerText}" Foreground="{DynamicResource WarningBrush}"
+                                       FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" Margin="0,2,12,2" />
+                            <Button Content="{Binding FilesVm.SelectionModeButtonText}" Command="{Binding ToggleSelectionModeCommand}"
+                                    Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,6,2"
+                                    ToolTip="Toggle between Exclusion mode (new files included) and Exact list mode (only picked files)" />
+                            <Button Content="Review" Click="ReviewSelection_Click"
+                                    Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,6,2"
+                                    ToolTip="Jump to or run Scan &amp; Preview to review selected files" />
+                            <Button Content="Clear selection" Command="{Binding ClearSelectionCommand}"
+                                    Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,0,2"
+                                    ToolTip="Clear active selection (with 6-second Undo / Ctrl+Z)" />
+                        </WrapPanel>
+                    </Border>
 
                     <!-- SOURCE PATHS CARD -->
                     <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
@@ -795,26 +814,42 @@
                     </Expander>
 
                     <!-- DRY RUN / PREVIEW DATAGRID -->
-                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12" Visibility="{Binding HasPreviewFiles, Converter={StaticResource BoolToVis}}">
+                    <Border x:Name="PreviewCard" Style="{StaticResource CardStyle}" Margin="0,0,0,12" Visibility="{Binding HasPreviewFiles, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="12" /><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Dry Run Preview" Style="{StaticResource SectionHeaderStyle}" Margin="0" VerticalAlignment="Center" />
-                                <Grid Grid.Column="2">
+                            <!-- Out-of-date preview warning (keeps path decisions) -->
+                            <Border Visibility="{Binding IsPreviewOutOfDate, Converter={StaticResource BoolToVis}}"
+                                    Background="{DynamicResource WarningBgBrush}" BorderBrush="{DynamicResource WarningBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Preview is out of date after filter/exclusion changes — your path selection decisions are preserved."
+                                               Foreground="{DynamicResource WarningBrush}" FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Button Grid.Column="1" Content="Re-scan" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ScanPreviewCommand}"
+                                            Padding="10,3" FontSize="{DynamicResource FontSizeSmall}" Margin="10,0,0,0" />
+                                </Grid>
+                            </Border>
+
+                            <WrapPanel Margin="0,0,0,8">
+                                <TextBlock Text="Dry Run Preview" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,12,4" VerticalAlignment="Center" />
+                                <Grid Width="205" Margin="0,0,8,4">
                                     <TextBox x:Name="PreviewSearchBox" Text="{Binding PreviewSearchText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" FontSize="{DynamicResource FontSizeSmall}" />
                                     <TextBlock Text="Filter path / ext / status..." Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5"
                                                IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,0,0"
                                                Visibility="{Binding Text, ElementName=PreviewSearchBox, Converter={StaticResource EmptyToVis}}" />
                                 </Grid>
-                                <StackPanel Grid.Column="4" Orientation="Horizontal">
-                                    <Button Content="All" Command="{Binding SelectAllPreviewCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,4,0" />
-                                    <Button Content="None" Command="{Binding SelectNonePreviewCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,4,0" />
-                                    <Button Content="Invert" Command="{Binding InvertPreviewSelectionCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,8,0" />
-                                    <Button Content="Export Selected" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ExportSelectedCommand}" Padding="10,4" FontSize="{DynamicResource FontSizeSmall}" />
-                                </StackPanel>
-                            </Grid>
+                                <ComboBox ItemsSource="{Binding PreviewFilterModes}" SelectedItem="{Binding SelectedPreviewFilterMode}"
+                                          Width="175" Margin="0,0,8,4" ToolTip="Filter by selection state (All, Only Manual Exclusions, Only NEW)" />
+                                <Button Content="All" Command="{Binding SelectAllPreviewCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,4,4" />
+                                <Button Content="None" Command="{Binding SelectNonePreviewCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,4,4" />
+                                <Button Content="Invert" Command="{Binding InvertPreviewSelectionCommand}" Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,8,4" />
+                                <Button Content="Use exactly these files" Command="{Binding UseExactSelectionFromPreviewCommand}"
+                                        Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,6,4"
+                                        ToolTip="Switch to Exact list mode with only the checked files (new files on disk will not be added)" />
+                                <Button Content="Export selection.json" Command="{Binding ExportSelectionJsonCommand}"
+                                        Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,8,4"
+                                        ToolTip="Save current selection to JSON for CLI --selection" />
+                                <Button Content="Export Selected" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ExportSelectedCommand}" Padding="10,4" FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4" />
+                            </WrapPanel>
 
                             <DataGrid x:Name="PreviewDataGrid" ItemsSource="{Binding FilteredPreviewFiles}" Height="220" IsReadOnly="False">
                                 <DataGrid.ContextMenu>
@@ -833,6 +868,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Flag" Binding="{Binding SelectionBadge}" IsReadOnly="True" Width="68" />
                                     <DataGridTextColumn Header="Relative Path" Binding="{Binding RelativePath}" IsReadOnly="True" Width="*" />
                                     <DataGridTextColumn Header="Ext" Binding="{Binding Extension}" IsReadOnly="True" Width="62" />
                                     <DataGridTextColumn Header="KB" Binding="{Binding SizeKb, StringFormat={}{0:0.0}}" IsReadOnly="True" Width="64" />
@@ -1036,8 +1072,8 @@
                                 <DataGrid ItemsSource="{Binding EffectiveSettingsRows}" IsReadOnly="True" MaxHeight="260" Margin="0,8,0,0">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="115" />
-                                        <DataGridTextColumn Header="Setting" Binding="{Binding FieldName}" Width="210" />
-                                        <DataGridTextColumn Header="Effective Value" Binding="{Binding EffectiveValue}" Width="*" />
+                                        <DataGridTextColumn Header="Setting" Binding="{Binding Field}" Width="210" />
+                                        <DataGridTextColumn Header="Effective Value" Binding="{Binding Value}" Width="*" />
                                         <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="165" />
                                     </DataGrid.Columns>
                                 </DataGrid>
@@ -1401,9 +1437,25 @@
                     </Grid>
 
                     <Button Click="ScrollToAllProfile_Click" HorizontalContentAlignment="Left" Background="{DynamicResource AccentSubtleBrush}"
-                            BorderBrush="{DynamicResource AccentBrush}" Padding="12,7" Margin="0,0,0,12">
+                            BorderBrush="{DynamicResource AccentBrush}" Padding="12,7" Margin="0,0,0,10">
                         <TextBlock Text="{Binding FilesVm.CompactProfileSummary}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     </Button>
+
+                    <!-- ACTIVE SELECTION BANNER ON EXPORT ALL (visible only when a selection is active) -->
+                    <Border Visibility="{Binding FilesVm.HasActiveSelection, Converter={StaticResource BoolToVis}}"
+                            Background="{DynamicResource WarningBgBrush}" BorderBrush="{DynamicResource WarningBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding FilesVm.SelectionBannerText}" Foreground="{DynamicResource WarningBrush}"
+                                       FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" Margin="0,2,12,2" />
+                            <Button Content="{Binding FilesVm.SelectionModeButtonText}" Command="{Binding ToggleSelectionModeCommand}"
+                                    Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,6,2" />
+                            <Button Content="Review" Click="ReviewSelection_Click"
+                                    Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,6,2" />
+                            <Button Content="Clear selection" Command="{Binding ClearSelectionCommand}"
+                                    Padding="9,3" FontSize="{DynamicResource FontSizeSmall}" Margin="0,2,0,2" />
+                        </WrapPanel>
+                    </Border>
 
                     <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                         <StackPanel>

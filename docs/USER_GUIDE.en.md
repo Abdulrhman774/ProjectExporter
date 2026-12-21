@@ -62,7 +62,10 @@ Example: exporting an ASP.NET Core + Angular repository (`D:\Work\ShopApp`) for 
 - **Source Paths**: Add folders/files, paste/type a manual path (validated on disk), drag-and-drop from Explorer, or clear all with instant Undo (`Ctrl+Z`). Git repos show branch and dirty (`*`) badges.
 - **Filters & Exclusions**: Chip inputs with paste-splitting (`node_modules, dist, .git`), instant `✕` Clear + Undo, separate `↺ Defaults` for Excluded Directories, wildcard globs (`*.min.js`, `**/generated/**`), optional **Include only paths matching** globs, and **Respect `.gitignore`** (root, nested subdirectories, and `.git/info/exclude`).
 - **Output, Format, Split, Cleanup & Git**: Choose format, sorting (`ByPath`, `ByImportance`, `BySizeDescending`, `ByExtension`), cleanup/minify toggles, duplicate/minified skipping, Git filter modes (`All`, `Changed`, `Staged`, `SinceRef`, `LastNCommits`, optional `git diff`), and incremental `"Re-export only if changed"` or **Watch mode**.
-- **Scan & Preview (`Ctrl+P`)**: Sortable DataGrid with search box, suspicious-row tooltips, right-click *Exclude folder* / *Exclude extension*, and live selected totals.
+- **Scan & Preview (`Ctrl+P`) & Unified Selection Model**: Sortable DataGrid with search box, filter (`All` / `Only Manual Exclusions` / `Only NEW`), `NEW` / `Excluded` flags, suspicious-row tooltips, right-click *Exclude folder* / *Exclude extension*, `"Use exactly these files"`, and `"Export selection.json"`. Unticking files is stored per source root and respected identically by **Run (`Ctrl+R`)**, **Export Selected**, **Export All**, and **Raw Pack**:
+  - **Exclusion mode** *(default)*: fresh walk minus manual exclusions; new files added on disk are included automatically and flagged `NEW`.
+  - **Exact list mode** *(also used by Pick Files)*: only the listed files are exported; new files are not added, and missing files are reported cleanly without errors.
+  - When a selection is active, an **Active Selection Banner** appears with `[Mode: Exclusion/Exact]`, `[Review]`, and `[Clear selection]` (with 6-second Undo / `Ctrl+Z`). Changing filters marks Preview out of date with a `[Re-scan]` button while preserving your path decisions. Selections are saved per root in `settings.json` (stale removed roots pruned after 30 days), presets, and History.
 
 ### Export Structure
 - By default produces a clean Unicode tree (`├── `, `└── `, `│   `, UTF-8 with BOM) with a live preview pane and **Copy** button.
@@ -162,6 +165,8 @@ Flags:
 - `--task "<text>"` / `--task-file "<path>"` — set Task / Instructions
 - `--format PlainText|Markdown|MarkdownXmlHybrid|Xml|Json` — override format
 - `--max-lines <N>` / `--max-tokens <N>` / `--max-chars <N>` — override limits (automatically enforced strictly unless `--limit-enforcement soft` is passed)
+- `--limit-enforcement strict|soft` — enforce strict splitting or soft warnings only
+- `--selection "<file.json>"` — apply a saved selection JSON (`{"mode":"exclusion"|"exact","excluded":[...],"included":[...],"files":[...]}` with paths relative to each root)
 - `--limit-enforcement strict|soft` — explicitly choose strict splitting vs. soft warnings only
 - `--output "<path>"` — override output folder or structure file
 - `--data-dir "<path>"` — use a custom data directory instead of `%APPDATA%\ProjectExporter`

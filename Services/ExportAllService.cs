@@ -41,10 +41,9 @@ public sealed class ExportAllService
             OutputFilePath = Path.Combine(outDir, treeFileName)
         };
 
-        bool isManus = string.Equals(filesOpt.ProfileId, "manus", StringComparison.OrdinalIgnoreCase);
-
-        // For Manus, FileExporterService itself writes MANIFEST.md with tree + index table!
-        ExportStructureResult structResult = options.TreeInSeparateFile && !isManus
+        // If WriteManifestFile is enabled (or SeparateManifestFile), FileExporterService writes MANIFEST.md with tree + index table
+        bool usesManifest = filesOpt.WriteManifestFile || filesOpt.TreeInOutput == TreeInOutputMode.SeparateManifestFile;
+        ExportStructureResult structResult = options.TreeInSeparateFile && !usesManifest
             ? await _structureExporter.ExportAsync(structureOptions, progress, log, cancellationToken)
             : await _structureExporter.GenerateTreeTextAsync(structureOptions, progress, log, cancellationToken);
 
@@ -80,6 +79,8 @@ public sealed class ExportAllService
             MaxCharsPerOutputFile = filesOpt.MaxCharsPerOutputFile,
             MaxSizeMbPerOutputFile = filesOpt.MaxSizeMbPerOutputFile,
             MaxFilesPerChat = filesOpt.MaxFilesPerChat,
+            MaxTotalKbPerChat = filesOpt.MaxTotalKbPerChat,
+            MaxTotalTokensPerChat = filesOpt.MaxTotalTokensPerChat,
             MaxTokensPerFile = filesOpt.MaxTokensPerFile,
             SafetyMarginPercent = filesOpt.SafetyMarginPercent,
             KeepFoldersTogether = filesOpt.KeepFoldersTogether,
@@ -95,11 +96,19 @@ public sealed class ExportAllService
             DeduplicateByHash = filesOpt.DeduplicateByHash,
             SkipMinifiedOrGenerated = filesOpt.SkipMinifiedOrGenerated,
             ProfileId = filesOpt.ProfileId,
+            ActiveProfile = filesOpt.ActiveProfile,
             ReadingMode = filesOpt.ReadingMode,
+            LimitEnforcement = filesOpt.LimitEnforcement,
             DeliveryMode = filesOpt.DeliveryMode,
             RawPackCreateZip = filesOpt.RawPackCreateZip,
+            IncludeProfileTagInFilename = filesOpt.IncludeProfileTagInFilename,
+            SkipExecutableScripts = filesOpt.SkipExecutableScripts,
+            WriteManifestFile = filesOpt.WriteManifestFile,
+            RawPackNote = filesOpt.RawPackNote,
+            SingleUserMessageTaskStyle = filesOpt.SingleUserMessageTaskStyle,
+            TaskAnchorPrefix = filesOpt.TaskAnchorPrefix,
             LeanMarkdownHeaders = filesOpt.LeanMarkdownHeaders,
-            TreePlacement = isManus ? StructureTreePlacement.SeparateFile : effectiveTreePlacement,
+            TreePlacement = usesManifest ? StructureTreePlacement.SeparateFile : effectiveTreePlacement,
             TreeInOutput = filesOpt.TreeInOutput,
             InstructionPlacement = filesOpt.InstructionPlacement,
             IncludeEndMarker = filesOpt.IncludeEndMarker,
@@ -121,6 +130,7 @@ public sealed class ExportAllService
             MaxParallelism = filesOpt.MaxParallelism,
             TokenEstimatorKind = filesOpt.TokenEstimatorKind,
             PreselectedFiles = filesOpt.PreselectedFiles,
+            SelectionsByRoot = filesOpt.SelectionsByRoot,
             PrependHeaderText = structResult.PreviewText
         };
 

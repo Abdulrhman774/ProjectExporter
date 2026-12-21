@@ -99,6 +99,18 @@ public static class ExportConflictChecker
                 "use_separate_tree"));
         }
 
+        // 7. Exact list selection mode active (new files on disk will not be auto-included)
+        if (options.SelectionsByRoot is { Count: > 0 } &&
+            options.SelectionsByRoot.Values.Any(s => s.IsActive && s.Mode == SelectionMode.ExactList))
+        {
+            warnings.Add(new ProfileWarning(
+                "CONFLICT_EXACT_SELECTION_MODE",
+                "Info",
+                "Exact list selection mode is active — new files added to disk will NOT be included automatically. Switch to Exclusion mode if you want new files included.",
+                "Switch to Exclusion Mode",
+                "use_exclusion_selection_mode"));
+        }
+
         return warnings;
     }
 
@@ -121,9 +133,35 @@ public static class ExportConflictChecker
             return differsFromDefault ? "Manual" : "Default";
         }
 
+        var selectionDesc = "None (all matching files)";
+        var selectionSource = cli.Contains("selection") ? "CLI flag" : "Default";
+        if (options.SelectionsByRoot is { Count: > 0 })
+        {
+            var activeStates = options.SelectionsByRoot.Values.Where(s => s.IsActive).ToList();
+            if (activeStates.Count > 0)
+            {
+                bool isExact = activeStates.Any(s => s.Mode == SelectionMode.ExactList);
+                if (isExact)
+                {
+                    int exactCount = activeStates.Sum(s => s.ExactRelativePaths.Count);
+                    selectionDesc = $"Exact list mode ({exactCount} file(s))";
+                }
+                else
+                {
+                    int exCount = activeStates.Sum(s => s.ExcludedRelativePaths.Count);
+                    int inCount = activeStates.Sum(s => s.IncludedRelativePaths.Count);
+                    selectionDesc = inCount > 0
+                        ? $"Exclusion mode ({exCount} excluded, {inCount} included)"
+                        : $"Exclusion mode ({exCount} manual exclusion(s))";
+                }
+                if (!cli.Contains("selection")) selectionSource = "Manual";
+            }
+        }
+
         return
         [
             new("Profile", "Active Preset", hasPreset ? activeProfile!.Name : "None / Manual", hasPreset ? presetLabel : "Default"),
+            new("Selection", "Active File Selection", selectionDesc, selectionSource),
             new("Delivery", "Delivery Mode", options.DeliveryMode.ToString(), SourceOf("deliveryMode", options.DeliveryMode != ExportDeliveryMode.BundledFiles)),
             new("Format", "Output Format", options.DeliveryMode == ExportDeliveryMode.RawPack ? "(N/A — Raw Pack)" : options.Format.ToString(), SourceOf("outputFormat", options.Format != OutputFormat.PlainText)),
             new("Format", "XML Schema", options.Format == OutputFormat.Xml ? options.XmlSchema.ToString() : "(N/A)", SourceOf("xmlSchema", options.XmlSchema != XmlSchemaKind.SimpleFileTags)),

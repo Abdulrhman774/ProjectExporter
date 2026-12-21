@@ -277,6 +277,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _previewSearchText = string.Empty;
     public string PreviewSearchText { get => _previewSearchText; set { if (SetProperty(ref _previewSearchText, value)) FilteredPreviewFiles.Refresh(); } }
 
+    public IReadOnlyList<string> PreviewFilterModes { get; } = ["All", "Only Manual Exclusions", "Only NEW"];
+    private string _selectedPreviewFilterMode = "All";
+    public string SelectedPreviewFilterMode
+    {
+        get => _selectedPreviewFilterMode;
+        set { if (SetProperty(ref _selectedPreviewFilterMode, value)) FilteredPreviewFiles.Refresh(); }
+    }
+
+    private bool _isPreviewOutOfDate;
+    public bool IsPreviewOutOfDate { get => _isPreviewOutOfDate; set => SetProperty(ref _isPreviewOutOfDate, value); }
+
+    private bool _suppressSelectionSync;
+
     private string _previewSelectedSummary = string.Empty;
     public string PreviewSelectedSummary { get => _previewSelectedSummary; set => SetProperty(ref _previewSelectedSummary, value); }
 
@@ -385,6 +398,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand SelectAllPreviewCommand { get; }
     public RelayCommand SelectNonePreviewCommand { get; }
     public RelayCommand InvertPreviewSelectionCommand { get; }
+    public RelayCommand ToggleSelectionModeCommand { get; }
+    public RelayCommand ClearSelectionCommand { get; }
+    public RelayCommand UseExactSelectionFromPreviewCommand { get; }
+    public RelayCommand ExportSelectionJsonCommand { get; }
 
     public RelayCommand LoadPresetCommand { get; }
     public RelayCommand DeletePresetCommand { get; }
@@ -517,6 +534,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SelectAllPreviewCommand = new RelayCommand(() => SetPreviewSelection(true), () => HasPreviewFiles);
         SelectNonePreviewCommand = new RelayCommand(() => SetPreviewSelection(false), () => HasPreviewFiles);
         InvertPreviewSelectionCommand = new RelayCommand(InvertPreviewSelection, () => HasPreviewFiles);
+        ToggleSelectionModeCommand = new RelayCommand(ToggleActiveSelectionMode, () => FilesVm.HasActiveSelection);
+        ClearSelectionCommand = new RelayCommand(ClearSelectionWithUndo, () => FilesVm.HasActiveSelection);
+        UseExactSelectionFromPreviewCommand = new RelayCommand(UseExactSelectionFromPreview, () => HasPreviewFiles);
+        ExportSelectionJsonCommand = new RelayCommand(ExportSelectionToJson, () => HasPreviewFiles || FilesVm.HasActiveSelection);
 
         LoadPresetCommand = new RelayCommand(LoadSelectedPreset, () => SelectedPreset is not null && !IsRunning);
         DeletePresetCommand = new RelayCommand(DeleteSelectedPreset, () => SelectedPreset is not null && !IsRunning);
@@ -565,6 +586,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         StructureVm.LoadFromSettings(settings.ExportStructure);
 
         FilesVm.PropertyChanged += OnFilesVmPropertyChangedForAnalysis;
+        FilesVm.Extensions.CollectionChanged += (_, _) => MarkPreviewOutOfDateIfScanned();
+        FilesVm.ExcludedDirectories.CollectionChanged += (_, _) => MarkPreviewOutOfDateIfScanned();
+        FilesVm.ExcludedFiles.CollectionChanged += (_, _) => MarkPreviewOutOfDateIfScanned();
+        FilesVm.IncludeGlobs.CollectionChanged += (_, _) => MarkPreviewOutOfDateIfScanned();
+        FilesVm.SourcePaths.CollectionChanged += (_, _) => { FilesVm.NotifySelectionChanged(); MarkPreviewOutOfDateIfScanned(); };
         RefreshProfileAnalysis();
 
         Presets.Clear();
@@ -1030,6 +1056,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 FilesVm.SortOrder = FileSortOrder.ByPath;
                 AddLog(LogLevel.Info, "Switched Sort Order to ByPath.");
                 break;
+            case "use_exclusion_selection_mode":
+                FilesVm.SetSelectionModeForActiveRoots(SelectionMode.Exclusion, HasPreviewFiles ? PreviewFiles : null);
+                AddLog(LogLevel.Info, "Switched active selection to Exclusion mode (new files on disk will be included).");
+                break;
         }
         RefreshProfileAnalysis();
     }
@@ -1133,8 +1163,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void OnFilesVmPropertyChangedForAnalysis(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(ExportFilesViewModel.RespectGitIgnore) or nameof(ExportFilesViewModel.UnlimitedDepth) or nameof(ExportFilesViewModel.MaxDepthText) or nameof(ExportFilesViewModel.MaxFileSizeMbText) or nameof(ExportFilesViewModel.GitFilterMode) or nameof(ExportFilesViewModel.SkipMinifiedOrGenerated) or nameof(ExportFilesViewModel.DeduplicateByHash))
+            MarkPreviewOutOfDateIfScanned();
         if (e.PropertyName is not null && LiveAnalysisProperties.Contains(e.PropertyName))
             RefreshProfileAnalysis();
+    }
+
+    private void MarkPreviewOutOfDateIfScanned()
+    {
+        if (HasPreviewFiles) IsPreviewOutOfDate = true;
     }
 
     public void RefreshProfileAnalysis(IReadOnlyList<CreatedOutputFile>? createdOutputs = null)
@@ -1258,6 +1295,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         if (cli.FormatOverride.HasValue) FilesVm.OutputFormat = cli.FormatOverride.Value;
         if (cli.MaxLinesOverride.HasValue) FilesVm.MaxLinesPerOutputText = cli.MaxLinesOverride.Value.ToString();
+        if (!string.IsNullOrWhiteSpace(cli.SelectionFilePath))
+        {
+            if (SelectionResolver.TryLoadSelectionFile(cli.SelectionFilePath, out var dto, out var selErr) && dto is not null)
+            {
+                var roots = cli.Paths.Count > 0 ? cli.Paths : FilesVm.SourcePaths.ToList();
+                FilesVm.SetSelectionsFromDictionary(SelectionResolver.BuildRootSelectionsFromDto(dto, roots));
+                AddLog(LogLevel.Info, $"Applied CLI selection file ({dto.Mode} mode): {cli.SelectionFilePath}");
+            }
+            else
+            {
+                AddLog(LogLevel.Error, $"CLI --selection error: {selErr}");
+                ShowBanner($"Invalid --selection file: {selErr}", isError: true);
+            }
+        }
         if (cli.MaxTokensOverride.HasValue) FilesVm.MaxTokensPerFileText = cli.MaxTokensOverride.Value.ToString();
         if (cli.MaxCharsOverride.HasValue) FilesVm.MaxCharsPerOutputText = cli.MaxCharsOverride.Value.ToString();
 
@@ -1329,7 +1380,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             SecretMode = fs.SecretMode,
             SortOrder = fs.SortOrder,
             IncludeFiles = ss.IncludeFiles,
-            TaskInstructions = fs.TaskInstructions
+            TaskInstructions = fs.TaskInstructions,
+            SelectionsByRoot = fs.SelectionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase)
         };
 
         var existing = Presets.FirstOrDefault(p => string.Equals(p.Name, trimmed, StringComparison.OrdinalIgnoreCase));
@@ -1345,11 +1397,92 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool FilterPreviewItem(object obj)
     {
         if (obj is not ScannedFileItem item) return false;
+        if (SelectedPreviewFilterMode == "Only Manual Exclusions" && !item.IsManuallyExcluded) return false;
+        if (SelectedPreviewFilterMode == "Only NEW" && !item.IsNewSinceLastPreview) return false;
         if (string.IsNullOrWhiteSpace(PreviewSearchText)) return true;
         var q = PreviewSearchText.Trim();
         return item.RelativePath.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                item.Extension.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-               item.Status.Contains(q, StringComparison.OrdinalIgnoreCase);
+               item.Status.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+               item.SelectionBadge.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ToggleActiveSelectionMode()
+    {
+        var next = FilesVm.ActiveSelectionMode == SelectionMode.ExactList ? SelectionMode.Exclusion : SelectionMode.ExactList;
+        FilesVm.SetSelectionModeForActiveRoots(next, HasPreviewFiles ? PreviewFiles : null);
+        AddLog(LogLevel.Info, $"Switched selection mode to {next}.");
+        RefreshProfileAnalysis();
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ClearSelectionWithUndo()
+    {
+        var snapshot = FilesVm.ClearSelectionAndGetSnapshot();
+        _suppressSelectionSync = true;
+        try
+        {
+            foreach (var item in PreviewFiles)
+            {
+                item.IsSelected = true;
+                item.IsManuallyExcluded = false;
+            }
+        }
+        finally { _suppressSelectionSync = false; }
+
+        UpdatePreviewSelectedSummary();
+        RefreshProfileAnalysis();
+        RelayCommand.RaiseCanExecuteChanged();
+
+        _undoManager.Push("Cleared active file selection", () =>
+        {
+            FilesVm.RestoreSelectionSnapshot(snapshot);
+            if (PreviewFiles.Count > 0)
+            {
+                _suppressSelectionSync = true;
+                try { SelectionResolver.Resolve(PreviewFiles, FilesVm.SelectionsByRoot, FilesVm.SourcePaths); }
+                finally { _suppressSelectionSync = false; }
+                UpdatePreviewSelectedSummary();
+            }
+            RefreshProfileAnalysis();
+            RelayCommand.RaiseCanExecuteChanged();
+        });
+        ShowUndoBar("Cleared active selection.");
+        AddLog(LogLevel.Info, "Cleared active file selection (Ctrl+Z to Undo).");
+    }
+
+    private void UseExactSelectionFromPreview()
+    {
+        if (PreviewFiles.Count == 0) return;
+        FilesVm.SwitchToExactListFromPreview(PreviewFiles);
+        RefreshProfileAnalysis();
+        RelayCommand.RaiseCanExecuteChanged();
+        AddLog(LogLevel.Info, $"Switched to Exact list mode ({PreviewFiles.Count(f => f.IsSelected)} file(s)). New files on disk will not be added automatically.");
+    }
+
+    private void ExportSelectionToJson()
+    {
+        if (PreviewFiles.Count > 0) FilesVm.SyncSelectionFromPreview(PreviewFiles, updateKnownSnapshot: false);
+        var dto = SelectionResolver.ExportDtoFromRoots(FilesVm.SelectionsByRoot, FilesVm.SourcePaths);
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export Selection JSON (usable with --selection)",
+            Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*",
+            DefaultExt = ".json",
+            FileName = "selection.json"
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            try
+            {
+                SelectionResolver.SaveSelectionFile(dialog.FileName, dto);
+                AddLog(LogLevel.Success, $"Exported selection file ({dto.Mode} mode) to {dialog.FileName}");
+            }
+            catch (Exception ex)
+            {
+                AddLog(LogLevel.Error, $"Failed to export selection JSON: {ex.Message}");
+            }
+        }
     }
 
     private void UpdatePreviewSelectedSummary()
@@ -1358,20 +1491,35 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         long bytes = selected.Sum(f => f.SizeBytes);
         long tokens = selected.Sum(f => (long)f.EstimatedTokens);
         PreviewSelectedSummary = $"Selected: {selected.Count} / {PreviewFiles.Count} files  •  {bytes / (1024.0 * 1024.0):0.00} MB  •  ~{tokens:N0} tokens";
+        FilesVm.UpdatePreviewCounts(selected.Count, PreviewFiles.Count);
     }
 
     private void SetPreviewSelection(bool isSelected)
     {
-        foreach (var item in FilteredPreviewFiles.Cast<ScannedFileItem>()) item.IsSelected = isSelected;
+        _suppressSelectionSync = true;
+        try
+        {
+            foreach (var item in FilteredPreviewFiles.Cast<ScannedFileItem>()) item.IsSelected = isSelected;
+        }
+        finally { _suppressSelectionSync = false; }
+        FilesVm.SyncSelectionFromPreview(PreviewFiles);
         UpdatePreviewSelectedSummary();
         RefreshProfileAnalysis();
+        RelayCommand.RaiseCanExecuteChanged();
     }
 
     private void InvertPreviewSelection()
     {
-        foreach (var item in FilteredPreviewFiles.Cast<ScannedFileItem>()) item.IsSelected = !item.IsSelected;
+        _suppressSelectionSync = true;
+        try
+        {
+            foreach (var item in FilteredPreviewFiles.Cast<ScannedFileItem>()) item.IsSelected = !item.IsSelected;
+        }
+        finally { _suppressSelectionSync = false; }
+        FilesVm.SyncSelectionFromPreview(PreviewFiles);
         UpdatePreviewSelectedSummary();
         RefreshProfileAnalysis();
+        RelayCommand.RaiseCanExecuteChanged();
     }
 
     public void ExcludePreviewFolder(ScannedFileItem item)
@@ -1442,23 +1590,39 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            foreach (var f in result.Files)
+            // Apply active per-root selection & flag NEW files since last preview
+            _suppressSelectionSync = true;
+            try
             {
-                f.PropertyChanged += (_, args) =>
-                {
-                    if (args.PropertyName == nameof(ScannedFileItem.IsSelected))
-                    {
-                        UpdatePreviewSelectedSummary();
-                        RefreshProfileAnalysis();
-                    }
-                };
-                PreviewFiles.Add(f);
-            }
+                if (FilesVm.HasActiveSelection)
+                    SelectionResolver.Resolve(result.Files, FilesVm.SelectionsByRoot, FilesVm.SourcePaths);
 
+                foreach (var f in result.Files)
+                {
+                    f.PropertyChanged += (_, args) =>
+                    {
+                        if (args.PropertyName == nameof(ScannedFileItem.IsSelected) && !_suppressSelectionSync)
+                        {
+                            FilesVm.SyncSelectionFromPreview(PreviewFiles);
+                            UpdatePreviewSelectedSummary();
+                            RefreshProfileAnalysis();
+                            RelayCommand.RaiseCanExecuteChanged();
+                        }
+                    };
+                    PreviewFiles.Add(f);
+                }
+
+                // Update KnownRelativePaths snapshot for future NEW detection
+                FilesVm.SyncSelectionFromPreview(PreviewFiles, updateKnownSnapshot: true);
+            }
+            finally { _suppressSelectionSync = false; }
+
+            IsPreviewOutOfDate = false;
             HasPreviewFiles = PreviewFiles.Count > 0;
             CurrentInsights = result.Insights;
             UpdatePreviewSelectedSummary();
             RefreshProfileAnalysis();
+            RelayCommand.RaiseCanExecuteChanged();
 
             if (result.HasSensitiveFindings)
                 ShowBanner($"Sensitive data warning: {result.TotalSecretFindings} potential secret finding(s) detected. Review highlighted rows before exporting.", isError: true);
@@ -1628,10 +1792,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             StructureVm.RememberedSelectionsByRoot[root] = underRoot;
         }
 
-        // Snapshot previous Export Files paths for Undo!
+        // Snapshot previous Export Files paths & selection for Undo!
         var prevPaths = FilesVm.SourcePaths.ToList();
-        FilesVm.ClearAllPaths();
-        FilesVm.AddPaths(selectedFilePaths);
+        var prevSel = FilesVm.SelectionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+
+        // Keep root folders in SourcePaths and store picked files as Exact List mode per root
+        if (StructureVm.SourcePaths.Count > 0)
+        {
+            FilesVm.ClearAllPaths();
+            FilesVm.AddPaths(StructureVm.SourcePaths);
+        }
+        FilesVm.SetExactSelectionFromPickedPaths(selectedFilePaths);
 
         // Ensure all picked extensions are present in Export Files so nothing is silently dropped
         var exts = selectedFilePaths
@@ -1642,9 +1813,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             .ToList();
         FilesVm.AddExtensions(exts);
 
-        _undoManager.Push($"Sent {selectedFilePaths.Count} picked file(s) to Export Files", () => FilesVm.RestorePaths(prevPaths));
-        ShowUndoBar($"Loaded {selectedFilePaths.Count} picked file(s) into Export Files.");
-        AddLog(LogLevel.Success, $"Sent {selectedFilePaths.Count} selected file(s) from Structure tree to Export Files.");
+        _undoManager.Push($"Sent {selectedFilePaths.Count} picked file(s) to Export Files (Exact mode)", () =>
+        {
+            FilesVm.RestorePaths(prevPaths);
+            FilesVm.RestoreSelectionSnapshot(prevSel);
+            RefreshProfileAnalysis();
+        });
+        ShowUndoBar($"Loaded {selectedFilePaths.Count} picked file(s) in Exact list mode.");
+        AddLog(LogLevel.Success, $"Sent {selectedFilePaths.Count} selected file(s) from Structure tree to Export Files (Exact list mode).");
+        RefreshProfileAnalysis();
         SelectedTabIndex = 0; // Switch to Export Files tab!
     }
 
@@ -1815,6 +1992,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (result.SkippedInstructionFiles > 0) SummaryMetrics.Add(new SummaryMetric("Skipped (instr)", result.SkippedInstructionFiles.ToString()));
         if (result.SkippedMinified > 0) SummaryMetrics.Add(new SummaryMetric("Skipped (minified)", result.SkippedMinified.ToString()));
         if (result.SkippedDuplicates > 0) SummaryMetrics.Add(new SummaryMetric("Skipped (dupes)", result.SkippedDuplicates.ToString()));
+        if (result.HasActiveSelection || result.ManualExclusionsApplied > 0 || result.NewFilesIncluded > 0 || result.MissingFilesCount > 0)
+        {
+            SummaryMetrics.Add(new SummaryMetric("Manual Exclusions", result.ManualExclusionsApplied.ToString()));
+            SummaryMetrics.Add(new SummaryMetric("New Files Included", result.NewFilesIncluded.ToString()));
+            SummaryMetrics.Add(new SummaryMetric("Missing Files", result.MissingFilesCount.ToString()));
+        }
         SummaryMetrics.Add(new SummaryMetric("Access Denied", result.AccessDenied.ToString()));
         SummaryMetrics.Add(new SummaryMetric("Read Errors", result.ReadErrors.ToString()));
 

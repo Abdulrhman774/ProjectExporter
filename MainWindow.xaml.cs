@@ -224,6 +224,15 @@ public partial class MainWindow : Window
         ExportAllProfileExpander.BringIntoView();
     }
 
+    private void ReviewSelection_Click(object sender, RoutedEventArgs e)
+    {
+        _vm.SelectedTabIndex = 0;
+        if (_vm.HasPreviewFiles)
+            PreviewCard.BringIntoView();
+        else if (_vm.ScanPreviewCommand.CanExecute(null))
+            _vm.ScanPreviewCommand.Execute(null);
+    }
+
     private async void PickFilesFromTree_Click(object sender, RoutedEventArgs e)
     {
         var roots = await _vm.ScanStructureTreeForPickerAsync();

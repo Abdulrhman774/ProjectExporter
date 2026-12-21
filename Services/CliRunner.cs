@@ -18,6 +18,7 @@ public sealed class CliArguments
     public int? MaxTokensOverride { get; set; }
     public int? MaxCharsOverride { get; set; }
     public LimitEnforcementMode? LimitEnforcementOverride { get; set; }
+    public string? SelectionFilePath { get; set; }
     public bool Silent { get; set; }
 
     public string? ResolveTaskText()
@@ -72,6 +73,8 @@ public sealed class CliArguments
                 else if (val.Equals("soft", StringComparison.OrdinalIgnoreCase) || val.Equals("softwarningsonly", StringComparison.OrdinalIgnoreCase))
                     parsed.LimitEnforcementOverride = LimitEnforcementMode.SoftWarningsOnly;
             }
+            else if (arg.Equals("--selection", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                parsed.SelectionFilePath = args[++i].Trim().Trim('"');
             else if (!arg.StartsWith("--", StringComparison.Ordinal))
             {
                 var p = arg.Trim().Trim('"');
@@ -127,6 +130,8 @@ public static class CliRunner
                 fs.InstructionPlacement = preset.InstructionPlacement;
                 fs.SecretMode = preset.SecretMode;
                 fs.SortOrder = preset.SortOrder;
+                if (preset.SelectionsByRoot is { Count: > 0 })
+                    fs.SelectionsByRoot = preset.SelectionsByRoot.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.OrdinalIgnoreCase);
                 if (!string.IsNullOrWhiteSpace(preset.TaskInstructions)) fs.TaskInstructions = preset.TaskInstructions;
             }
         }
@@ -193,6 +198,15 @@ public static class CliRunner
         var task = cli.ResolveTaskText();
         if (!string.IsNullOrWhiteSpace(task)) fs.TaskInstructions = task;
 
+        // 4. Optional --selection <file.json> overrides saved selections
+        var effectiveSelections = fs.SelectionsByRoot;
+        if (!string.IsNullOrWhiteSpace(cli.SelectionFilePath))
+        {
+            if (!SelectionResolver.TryLoadSelectionFile(cli.SelectionFilePath, out var dto, out var selErr) || dto is null)
+                throw new InvalidOperationException($"Invalid --selection file: {selErr}");
+            effectiveSelections = SelectionResolver.BuildRootSelectionsFromDto(dto, fs.SourcePaths);
+        }
+
         return new ExportFilesOptions
         {
             SourcePaths = fs.SourcePaths,
@@ -256,7 +270,8 @@ public static class CliRunner
             GitDiffSeparateFile = fs.GitDiffSeparateFile,
             SkipIfUnchanged = fs.SkipIfUnchanged,
             MaxParallelism = settings.MaxParallelism,
-            TokenEstimatorKind = settings.TokenEstimator
+            TokenEstimatorKind = settings.TokenEstimator,
+            SelectionsByRoot = effectiveSelections is { Count: > 0 } ? effectiveSelections : null
         };
     }
 
