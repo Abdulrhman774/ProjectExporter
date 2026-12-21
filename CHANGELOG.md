@@ -4,52 +4,41 @@ All notable changes to **Project Exporter** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- **Arabic / RTL interface** (English and العربية, live switch in **Settings** without restart): bundled `locales/en.json` + `locales/ar.json` with key parity, optional per-key user overrides in `%APPDATA%\ProjectExporter\locales\` (corrupt override files fall back safely with a `.bak` copy), Arabic plural rules, directional isolates for paths/numbers inside Arabic text, optional Arabic-Indic digits (UI only, never file content), and pseudo-localization for testing. Paths, globs, chips, code, logs and tree previews always stay left-to-right.
+- Independent **Output language** (English or Arabic) for text sent to AI models (task templates, truncation-check sentence, `File N of M`, `END OF EXPORT` marker, batch messages). Calibration parsers understand both languages.
+- Localized display names for every dropdown value (delivery mode, split mode, limit enforcement, formats, tree mode, ordering, secrets mode, reading mode, Git filter, etc.); saved JSON and CLI values keep their original names.
+- **Selection model**: whatever you untick in **Scan & Preview** is respected by **Run**, **Export Selected**, **Export All** and **Raw Pack**. Two modes (*Exclusion*, default, flags `NEW` files; *Exact list*, used by **Pick Files**), a visible banner with **Review** / **Clear selection** (6-second Undo), per-root persistence in settings, presets and History, and CLI `--selection <file.json>`.
+- **Exclusion Packs** (13 data-driven packs plus optional sub-packs, all editable via `packs.json`): safe root-anchored matching for ambiguous folder names, per-pack **Preview** before enabling, tagged chips, dismissible project-detection suggestions (never applied silently), CLI `--packs` / `--suggest-packs`, and a per-pack breakdown in the summary.
+- **Effective settings** table (value + source: CLI / Manual / Preset / Default) and an inline **conflict checker** with one-click fixes (never silent overrides).
+- Separate labeled controls for **Token Budget Preset**, **Max Tokens / File** and **Safety Margin (%)**, and unmistakable **Max Output File Size (MB)** vs **Max Source File Size to Read (MB)** fields.
+- Bundled `installer/Languages/Arabic.isl` (Arabic installer wizard, attribution in `THIRD-PARTY-NOTICES.md`).
+- `tests/ProjectExporter.UiTests`: renders every tab/dialog offscreen (English, Arabic, pseudo-localized; 100% and 150%), expands every expander, and fails on any untranslated Latin word outside a small documented allowlist. `scripts/privacy-check.ps1` now also scans PDF metadata.
+
 ### Changed
-- **Phase 1a (Optional Profiles & Zero Hidden Effects)**:
-  - Added `"None / Manual"` (`id: "none"`) as the neutral default for new installs and Reset (existing users keep their current profile on upgrade).
-  - Removed all hardcoded `profileId` branches from `FileExporterService`; every profile behavior is now an explicit, clonable setting (`LimitEnforcement`, `IncludeProfileTagInFilename`, `SkipExecutableScripts`, `WriteManifestFile`, `SingleUserMessageTaskStyle`, `TaskAnchorPrefix`, `XmlSchemaKind.GeminiPromptContext`, `SortOrder` manual override).
-  - Rule A: Any manually typed per-file limit (UI or CLI) is now always enforced strictly unless `LimitEnforcement` is explicitly set to `SoftWarningsOnly` (`--limit-enforcement soft`).
-  - Merged `TreePlacement` + `TreeInOutput` into a single `TreeInOutput` setting (with safe `settings.json` v6→v7 and `profiles.json` v3→v4 migrations, plus automatic one-time `settings.json.pre-v7.bak` and `profiles.json.pre-v4.bak` backups created before upgrading existing user files).
-  - Added `ExportConflictChecker` (6 non-blocking conflict rules) and `BuildEffectiveSettings` source attribution, plus golden-file snapshot regression tests under `tests/ProjectExporter.SelfTests/GoldenSnapshots/`.
-- **Phase 1b (Consolidated UI, Effective Settings & Inline Conflict Checker)**:
-  - Replaced duplicated splitting/format/tree/limit controls with one single **Splitting, Ordering, Format & Tree** panel (removed deprecated `TreePlacement` and duplicate `MaxTokens`/`MaxSizeMb` fields).
-  - Selecting **Raw Pack** now disables bundled-only splitting/format/wrapper controls with a visible `"Applies to Bundled Files only"` note.
-  - Visually separated info-only **Chat Planning Hints** (`Max Files / Chat`, `Max Total KB / Chat`, `Max Total Tokens / Chat`) so they are clearly distinct from per-file splitting limits.
-  - Collapsed the **Target Model Profile** card by default (`Target Model Profile: <name> (optional preset)`) on all tabs, while keeping the top clickable summary bar that expands and scrolls directly to it.
-  - Added an inline **Conflict Checker** warning panel with one-click fix buttons and a live read-only **Effective Settings** table (`Category`, `Setting`, `Effective Value`, `Source`: `CLI flag` / `Manual` / `Profile` / `Default`).
-  - Added `auto`/`manual` badges and `↺` reset arrows to `Limit Enforcement`, `XML Schema`, `File Ordering`, `Include profile tag`, `Skip executable scripts`, `Write MANIFEST.md`, `END OF EXPORT marker`, and `Truncation check`.
-- **Phase 2 (Unified Scan & Preview Selection Model)**:
-  - **Run (`Ctrl+R`)**, **Export Selected**, **Export All**, **Raw Pack**, and **Headless CLI** now all use the same `SelectionResolver`. Unticking files in Scan & Preview is respected by Run.
-  - Per-root path-based selections with two switchable modes: **Exclusion mode** (default — fresh walk minus manual exclusions; new files on disk are included and flagged `NEW`) and **Exact list mode** (used by **Pick Files** and Preview's `"Use exactly these files"` — only listed files are exported; missing files are reported cleanly without crashing).
-  - Added an **Active Selection Banner** on Export Files and Export All (visible only when a selection is active) with mode toggle, **Review**, and **Clear selection** (with 6-second Undo / `Ctrl+Z`).
-  - Enhanced Scan & Preview with `NEW` / `Excluded` flags, filter dropdown (`All`, `Only Manual Exclusions`, `Only NEW`), `"Use exactly these files"`, `"Export selection.json"`, and an `"out of date"` indicator with `[Re-scan]` when filters change.
-  - Added CLI `--selection <file.json>` flag, `settings.json` v7→v8 migration (with one-time `settings.json.pre-v8.bak` backup and 30-day stale-root pruning), Preset/History selection persistence, summary metrics (`Manual Exclusions`, `New Files Included`, `Missing Files`), and Exact-mode awareness in **Effective Settings** and **Conflict Checker**.
-- **Phase 3 (Safer Exclusion Packs) & PDF Metadata Privacy Guard**:
-  - Added 13 data-driven **Exclusion Packs** (+ 3 optional OFF-by-default sub-packs: `Angular / JS Tests`, `VS Code Settings (.vscode)`, `SVG & Vendor Libs (wwwroot/lib)`) stored in embedded `packs.json` + optional user `%APPDATA%\ProjectExporter\packs.json` (with `.bak` fallback on corrupt JSON).
-  - Safe matching: ambiguous names (`bin`, `env`, `venv`, `build`, `out`, `dist`, `target`, `tmp`, `temp`, `logs`, `volumes`) are excluded only when anchored at the project root AND confirmed by a marker file (or `pyvenv.cfg`); `.NET` omits bare `packages`; lock files live exclusively in `All Lock Files`; `Generic Build / Cache / Logs` is suggest-only.
-  - Added compact **Exclusion Packs** UI with exact-entry tooltips, per-pack **Preview** (shows files & KB before enabling), read-only `[Pack Name]` tagged chips, Clear + Undo support, and a dismissible **Project Detection** banner (remembered per root; never auto-applied).
-  - Added CLI `--packs id1,id2` and `--suggest-packs`, `settings.json` v8→v9 migration (`.pre-v9.bak`), per-pack summary breakdown (`Excluded by Packs: N (Pack: count)`), and manual-include override reporting.
-  - Extended `scripts/privacy-check.ps1` to scan PDF Info dictionary and XMP metadata (including UTF-16BE/hex encoded strings).
-  - Refined Exclusion Packs: Docker keeps `.docker/` and plain `*.log`, Java keeps `.mvn/`, Go replaces `*.out` with `coverage.out`.
-- **Phase 4a (Arabic/RTL Localization Infrastructure, Main Window & Settings)**:
-  - Added `LocalizationService` with bundled `locales/en.json` + `locales/ar.json` (key parity verified), optional user overrides in `%APPDATA%\ProjectExporter\locales\` (with `.bak` fallback on corrupt JSON), Arabic CLDR plural rules (`zero`/`one`/`two`/`few`/`many`/`other`), Unicode LRI/PDI isolates, and pseudo-localization testing mode.
-  - Added live **Interface Language** switch (`English` | `Arabic`) with instant RTL `FlowDirection` mirroring (keeping paths, globs, chips, code, logs, tree preview, and hex inputs LTR), **UI Number Format** (`Western` | `ArabicIndic`, UI-only), and independent **Output Language** (`English` | `Arabic`) for AI prompt headers, `File N of M`, `END OF EXPORT` markers, truncation-check sentences, and Batch Helper messages.
-  - Extended `CalibrationService` to parse both English and Arabic markers (`نهاية التصدير`, `علامة-####`) and Arabic-Indic digits.
-  - Bumped `settings.json` v9→v10 (with automatic one-time `settings.json.pre-v10.bak` backup).
-- **Phase 4b (Complete Dialog Localization, Bundled Installer `Arabic.isl` & Visual UI Tests)**:
-  - Completed Arabic/RTL localization across all secondary dialogs (`AboutWindow`, `PresetNameDialog`, `PickFilesWindow`, `CalibrationWindow`, `ToastWindow`) and inner `MainWindow` panels with consistent Modern Standard Arabic terminology (`Project Exporter`, `إلزام الحدود`, `الحجم الإضافي للوسوم والعناوين`, `الإعداد المسبق للنموذج`, `مساعد توزيع الملفات على المحادثات`).
-  - Bundled `installer/Languages/Arabic.isl` inside the repo referenced by relative path in `installer/ProjectExporter.iss` (with attribution in `THIRD-PARTY-NOTICES.md`), eliminating machine-dependent installer paths.
-  - Added `tests/ProjectExporter.UiTests` (`net10.0-windows` WPF `RenderTargetBitmap` test project) rendering all windows in English, Arabic RTL, and Pseudo-localization at 90%/100%/150% scale to a temp folder outside the repo.
-- **Phase 4c (Complete Arabic UI Coverage, Localized Enums, Layout Polish & Runtime Visual-Tree Scanner)**:
-  - Added `EnumDisplayConverter` and `LocalizedEnumItemTemplate` so all 20 UI enum types render human-readable localized names in both English and Arabic (while keeping saved JSON and CLI flags unchanged).
-  - Localized all remaining controls, tooltips, `ExportConflictChecker` messages, `Effective Settings` rows, built-in preset display names/descriptions, theme/accent swatches, `ChipInputControl` buttons, and secondary dialog code-behind strings.
-  - Replaced the cramped unlabeled token-limit row with three separately labeled fields (**Token Budget Preset**, **Max Tokens / File**, **Safety Margin (%)**), cleared `SelectedTokenBudgetPreset` whenever `Max Tokens / File` is empty, and clarified **Max Output File Size (MB)** vs **Max Source File Size to Read (MB)**.
-  - Fixed `UI Scale` header overlap in Settings and upgraded `ProjectExporter.UiTests` with live offscreen rendering, full-height scrollable screenshots, BiDi checks, and a runtime Arabic literal scanner asserting 0 untranslated strings across every expanded tab and dialog.
-- Retargeted project and self-tests to **.NET 10** (`net10.0-windows` / `net10.0`).
-- Hardened **Windows 10 1809+ (build 17763+)** compatibility: guarded Windows 11-only rounded-corner DWM attribute (`DWMWA_WINDOW_CORNER_PREFERENCE`, build 22000+), added Win10 1809–1909 dark title bar fallback (attribute `19` vs `20`), and set `MinVersion=10.0.17763` in `installer/ProjectExporter.iss`.
-- Moved the 18-suite self-test harness into the repository at `tests/ProjectExporter.SelfTests/` using relative paths and synthetic privacy-safe fixtures only.
+- **Target model is now optional.** New installs and **Reset** start with **None / Manual** (neutral defaults, no limits, no hidden behavior). A preset only pre-fills visible fields; precedence is CLI flag > your manual value > preset > factory default. A per-file limit you type is always enforced strictly unless you set **Limit enforcement** to *Soft*.
+- One **Splitting, Ordering, Format & Tree** panel replaces duplicated controls; `Tree placement` and `Tree in output` merged into a single **Tree in output** setting; Raw Pack disables bundled-only controls with a visible note; the preset card is collapsed by default at the bottom of each tab.
+- Terminology: *profile* is now *model preset* (`الإعداد المسبق للنموذج`) throughout the UI and docs.
+- Retargeted to **.NET 10** (`net10.0-windows`), supported on Windows 10 1809+ and Windows 11 (Windows 11-only title-bar effects are guarded). Installer `MinVersion=10.0.17763`.
+- Self-tests moved into `tests/ProjectExporter.SelfTests` (23 suites + golden snapshots) with synthetic, privacy-safe fixtures.
+- Exclusion pack refinements: Docker keeps `.docker/` and plain `*.log` files, Java keeps `.mvn/`, Go uses `coverage.out` instead of `*.out`.
+- `scripts/privacy-check.ps1` prints a clear notice when `.privacy-terms.local` is missing (built-in checks only) instead of reporting a plain pass.
+
+### Fixed
+- Selecting **Max Tokens / File** no longer shows a stale preset (e.g. "128k tokens") while the field is empty.
+- Arabic UI: untranslated labels, tooltips, conflict messages, enum values, theme names and dialog text; clipped combo values; overlapping *UI Scale* header.
+
+### Upgrading
+- **Settings migrate automatically** (`settings.json` to the current schema, `profiles.json` to schema v4). Before the first migration the app creates one-time backups next to the originals: `settings.json.pre-v10.bak` and `profiles.json.pre-v4.bak`. Corrupt `profiles.json`, `packs.json` or locale override files are preserved as `*.bak` and the app falls back to built-in defaults.
+- **Existing users keep their selected profile/preset.** New installs and **Reset** start with **None / Manual**.
+- The self-contained exe and the installer need nothing else. The small build (`publish-small`) requires the **.NET 10 Desktop Runtime**.
+- The installer and exe are **unsigned**: Windows SmartScreen will warn on first run (More info, then Run anyway). Verify the file against `SHA256SUMS.txt` from the release.
+- Note: release `v1.0.1` was never tagged on GitHub; 1.1.0 follows the published `v1.0.0` tag.
 
 ## [1.0.1] - 2026-12-20
 
@@ -71,5 +60,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Appearance & UX**: 9 instant themes (including **Burgundy**, Dark, Light, Follow System, Midnight Blue, Forest Green, Amethyst Purple, Sunset Amber, Slate Gray), custom accent color picker, 90%–150% UI scale (`Ctrl+Plus`/`Ctrl+Minus`/`Ctrl+0`), instant Clear + Undo (`Ctrl+Z`), History (last 50 exports), Watch mode, CLI headless mode (`--silent --run`), single-instance forwarding, and per-user Windows Explorer right-click integration.
 - **Installer & Bilingual Documentation**: Inno Setup 6 installer (`ProjectExporter-Setup-1.0.0.exe`), portable ZIP, SHA-256 checksums, and complete English + Arabic user guides (`docs/USER_GUIDE.en.md` and `docs/USER_GUIDE.ar.md`).
 
-[1.0.1]: https://github.com/Abdulrhman774/ProjectExporter/releases/tag/v1.0.1
+[1.1.0]: https://github.com/Abdulrhman774/ProjectExporter/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Abdulrhman774/ProjectExporter/releases/tag/v1.0.0

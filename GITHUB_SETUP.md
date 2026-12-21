@@ -36,15 +36,38 @@ Before publishing a release, build the installer, portable ZIP, and SHA-256 chec
 ```
 
 This creates:
-- `dist\ProjectExporter-Setup-1.0.0.exe`
-- `dist\ProjectExporter-1.0.0-portable.zip`
+- `dist\ProjectExporter-Setup-1.1.0.exe`
+- `dist\ProjectExporter-1.1.0-portable.zip`
 - `dist\SHA256SUMS.txt`
 
 *(Large `.exe` / `.zip` binaries are ignored by `.gitignore` so they never bloat the Git repository — they are uploaded as GitHub Release assets instead.)*
 
 ---
 
-## 3. Option A — Automated Script (Recommended)
+## 3. Publishing a New Release (e.g. `v1.1.0`)
+
+Never move or delete existing tags (such as `v1.0.0`). For a new release:
+
+```powershell
+# 1. Read-only checks first
+git status
+git log --oneline -5
+gh release list --repo Abdulrhman774/ProjectExporter
+
+# 2. Tag and push main + the new tag
+git tag -a v1.1.0 -m "Project Exporter 1.1.0"
+git push origin main
+git push origin v1.1.0
+
+# 3. Create the GitHub Release
+gh release create v1.1.0 `
+  dist\ProjectExporter-Setup-1.1.0.exe `
+  dist\ProjectExporter-1.1.0-portable.zip `
+  dist\SHA256SUMS.txt `
+  --repo Abdulrhman774/ProjectExporter `
+  --title "Project Exporter 1.1.0" `
+  --notes-file RELEASE_NOTES_v1.1.0.md
+```
 
 1. Open `publish-to-github.ps1` and set `$GitUserName` and `$GitUserMail` (or leave them if your global Git identity is already set).
 2. Run:

@@ -92,26 +92,39 @@ if ($stagedFiles.Count -gt 0) {
     git commit -m "Release $Tag — initial public release of Project Exporter"
 }
 
-# 7. Create repository & push
-Write-Host "`n[5/7] Creating $Visibility repository $FullRepo and pushing..." -ForegroundColor Green
-gh repo create $FullRepo --$Visibility --description $Description --source . --remote origin --push
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "`n[FALLBACK] If you lack permission to create repos under '$OrgName' via CLI:" -ForegroundColor Yellow
-    Write-Host "  1. Create '$FullRepo' manually on https://github.com/new" -ForegroundColor White
-    Write-Host "  2. Run: git remote add origin https://github.com/$FullRepo.git" -ForegroundColor White
-    Write-Host "  3. Run: git push -u origin main" -ForegroundColor White
+# 7. Create repository if no origin remote exists, otherwise push current branch
+$hasOrigin = $false
+try { $null = git remote get-url origin 2>$null; if ($LASTEXITCODE -eq 0) { $hasOrigin = $true } } catch { }
+
+if (-not $hasOrigin) {
+    Write-Host "`n[5/7] Creating $Visibility repository $FullRepo and pushing..." -ForegroundColor Green
+    gh repo create $FullRepo --$Visibility --description $Description --source . --remote origin --push
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "`n[FALLBACK] If you lack permission to create repos under '$OrgName' via CLI:" -ForegroundColor Yellow
+        Write-Host "  1. Create '$FullRepo' manually on https://github.com/new" -ForegroundColor White
+        Write-Host "  2. Run: git remote add origin https://github.com/$FullRepo.git" -ForegroundColor White
+        Write-Host "  3. Run: git push -u origin main" -ForegroundColor White
+        exit 1
+    }
+    foreach ($t in $Topics) {
+        gh repo edit $FullRepo --add-topic $t | Out-Null
+    }
+} else {
+    Write-Host "`n[5/7] Pushing branch to existing 'origin' remote..." -ForegroundColor Green
+    git push origin main
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+}
+
+# 8. Tag & push tag (never overwrite/delete existing tags)
+Write-Host "`n[6/7] Tagging $Tag and pushing tag..." -ForegroundColor Green
+$existingTag = git tag -l $Tag
+if ($existingTag) {
+    Write-Host "[ABORTED] Tag '$Tag' already exists locally. Bump <Version> in ProjectExporter.csproj instead of moving existing tags." -ForegroundColor Red
     exit 1
 }
-
-# Add topics
-foreach ($t in $Topics) {
-    gh repo edit $FullRepo --add-topic $t | Out-Null
-}
-
-# 8. Tag & push tag
-Write-Host "`n[6/7] Tagging $Tag and pushing tag..." -ForegroundColor Green
 git tag -a $Tag -m "Project Exporter $Version"
 git push origin $Tag
+if ($LASTEXITCODE -ne 0) { exit 1 }
 
 # 9. Publish GitHub Release with dist\ artifacts
 Write-Host "`n[7/7] Creating GitHub Release $Tag..." -ForegroundColor Green
@@ -125,16 +138,22 @@ if ($assets.Count -eq 0) {
     exit 0
 }
 
-# Extract latest release notes section from CHANGELOG.md
+# Prefer RELEASE_NOTES_vX.Y.Z.md if present, otherwise extract from CHANGELOG.md
+$dedicatedNotes = Join-Path $PSScriptRoot "RELEASE_NOTES_$Tag.md"
 $notesFile = Join-Path $env:TEMP "CHANGELOG-excerpt-$Version.md"
-$changelog = Get-Content "CHANGELOG.md" -Raw
-if ($changelog -match "(?ms)(## \[$Version\].*?)(?=\r?\n## \[|\z)") {
-    Set-Content -Path $notesFile -Value $Matches[1].Trim() -Encoding UTF8
+if (Test-Path $dedicatedNotes) {
+    $notesToUse = $dedicatedNotes
 } else {
-    Set-Content -Path $notesFile -Value "Project Exporter $Version release." -Encoding UTF8
+    $changelog = Get-Content "CHANGELOG.md" -Raw
+    if ($changelog -match "(?ms)(## \[$Version\].*?)(?=\r?\n## \[|\z)") {
+        Set-Content -Path $notesFile -Value $Matches[1].Trim() -Encoding UTF8
+    } else {
+        Set-Content -Path $notesFile -Value "Project Exporter $Version release." -Encoding UTF8
+    }
+    $notesToUse = $notesFile
 }
 
-gh release create $Tag @assets --repo $FullRepo --title "Project Exporter $Version" --notes-file $notesFile
+gh release create $Tag @assets --repo $FullRepo --title "Project Exporter $Version" --notes-file $notesToUse
 Remove-Item $notesFile -ErrorAction SilentlyContinue
 
 Write-Host "`nDONE! Release published to https://github.com/$FullRepo/releases/tag/$Tag" -ForegroundColor Green

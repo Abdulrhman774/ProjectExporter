@@ -1,6 +1,6 @@
 # Project Exporter — User Guide (English)
 
-**Version**: `1.0.1` · **Publisher**: ByteCore · **Platform**: Windows 10 (1809+) / Windows 11 (`win-x64`) · **Repository**: [Abdulrhman774/ProjectExporter](https://github.com/Abdulrhman774/ProjectExporter)
+**Version**: `1.1.0` · **Publisher**: ByteCore · **Platform**: Windows 10 (1809+) / Windows 11 (`win-x64`) · **Repository**: [Abdulrhman774/ProjectExporter](https://github.com/Abdulrhman774/ProjectExporter)
 
 ---
 
@@ -18,16 +18,22 @@ When you paste or upload a software project to an AI chat app (Claude, ChatGPT, 
 ## 2. Installation, Updating, Uninstalling & Data Locations
 
 ### Install Options
-- **Windows Installer (`ProjectExporter-Setup-1.0.0.exe`)**:
+- **Windows Installer (`ProjectExporter-Setup-1.1.0.exe`)**:
   - Installs per-user by default (`%LOCALAPPDATA%\Programs\ByteCore\ProjectExporter`) with an option to install for all users.
   - Creates Start Menu shortcuts (including shortcuts to both User Guides), optional Desktop shortcut, and optional Windows Explorer right-click menu integration.
   - Supports **English** (default) and **Arabic** installer languages.
-- **Portable ZIP (`ProjectExporter-1.0.0-portable.zip`)**:
+- **Portable ZIP (`ProjectExporter-1.1.0-portable.zip`)**:
   - Extract anywhere and double-click `ProjectExporter.exe`. No installation required; requires no separate .NET runtime (self-contained `win-x64`).
 - **Small EXE (`publish-small\ProjectExporter.exe`)**:
   - Under 1 MB, but requires the **.NET 10 Desktop Runtime** installed on Windows 10 (1809+) or Windows 11.
 
-> **Windows SmartScreen Note**: Because the `1.0.0` release is currently unsigned, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** after verifying the file's SHA-256 hash against `SHA256SUMS.txt` from the GitHub Release.
+> **Windows SmartScreen Note**: Because the `1.1.0` release is currently unsigned, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** after verifying the file's SHA-256 hash against `SHA256SUMS.txt` from the GitHub Release.
+
+### What's New in 1.1.0
+- **Full Arabic / RTL UI** (`English` | `العربية`, instant live switch) with localized dropdown labels for all 20 enum types, optional Arabic-Indic UI digits, independent **Output Language**, and bundled Arabic installer (`Arabic.isl`).
+- **Optional Model Presets & Unified Panel**: New installs and **Reset** start on **None / Manual**; one **Splitting, Ordering, Format & Tree** panel with separate **Token Budget Preset**, **Max Tokens / File**, **Safety Margin (%)**, **Max Output File Size (MB)** vs **Max Source File Size to Read (MB)**, **Effective Settings** table, and inline **Conflict Checker**.
+- **Unified Selection & Safer Exclusion Packs**: Scan & Preview selections apply to **Run**, **Export All**, and **Raw Pack**; 13 data-driven **Exclusion Packs** (`packs.json`) with per-pack **Preview** and project detection.
+- **.NET 10 & Windows 10 1809+** support.
 
 ### Updating & Uninstalling
 - **Updating**: Run the newer installer directly — it upgrades in place without deleting your settings, profiles, or export history.
@@ -108,7 +114,7 @@ A model's published API context window (e.g. 128k or 1M tokens) is **not** alway
 - The **Target Model Profile** card is collapsed by default (`Target Model Profile: <name> (optional preset)`) at the bottom of the form; click the compact summary bar at the top to expand and jump to it. New installs and Reset default to **None / Manual** (no profile effects).
 - Inside the Profile card, the **Effective Settings** table shows every resolved option and its exact source (`CLI flag`, `Manual`, `Profile: <name>`, or `Default`), and inline **Conflict Checker** banners flag contradictory combinations with one-click fixes (never silent overrides).
 - Changing any profile-controlled field flips its badge from `auto` to `manual` with a `↺` reset arrow. Any per-file limit you type manually (in UI or CLI) is enforced **strictly** unless you explicitly set Limit Enforcement to `SoftWarningsOnly`. Click **Save to Profile** to persist your edits (including Description & Tooltip Notes) into `profiles.json` and mark limits as verified.
-- Before migrating older `settings.json` (v6→v7) or `profiles.json` (v3→v4), the app automatically saves one-time backups (`settings.json.pre-v7.bak` and `profiles.json.pre-v4.bak`) in `%APPDATA%\ProjectExporter\`.
+- Before migrating older `settings.json` or `profiles.json` schemas, the app automatically saves one-time backups (`settings.json.pre-v10.bak` and `profiles.json.pre-v4.bak`) in `%APPDATA%\ProjectExporter\`. Existing users keep their selected model preset; new installs and Reset start with **None / Manual**.
 - Click **+ Add Model**, **Rename**, **Duplicate**, **Delete**, **Import**, **Export**, **profiles.json**, **Reload profiles** (also auto-detected by a file watcher), or **Restore built-in** (preserves your custom models).
 
 ### Rough Built-In Defaults & Calibration

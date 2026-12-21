@@ -4,7 +4,7 @@
 
 <div dir="rtl" align="right">
 
-**تطبيق سطح مكتب سريع ومحلي 100% لنظام Windows لتصدير ملفات المشاريع وشجرة المجلدات إلى حزم جاهزة لنماذج الذكاء الاصطناعي — مع ملفات تعريف النماذج، وحزم `Raw Pack`، وحماية الأسرار، وأدوات المعايرة.**
+**تطبيق سطح مكتب سريع ومحلي 100% لنظام Windows لتصدير ملفات المشاريع وشجرة المجلدات إلى حزم جاهزة لنماذج الذكاء الاصطناعي — مع الإعدادات المسبقة للنماذج، وحزم `Raw Pack`، وحماية الأسرار، وأدوات المعايرة.**
 
 </div>
 
@@ -12,13 +12,22 @@
 
 ## Download / التحميل
 
-Download the latest Windows installer or portable ZIP from **GitHub Releases**:
-- **[Releases (Project Exporter)](https://github.com/Abdulrhman774/ProjectExporter/releases)**
-  - `ProjectExporter-Setup-*.exe` — Windows 10 (1809+) / Windows 11 (`win-x64`) installer (per-user or all-users)
-  - `ProjectExporter-*-portable.zip` — Self-contained .NET 10 portable ZIP (no install or runtime required)
-  - `SHA256SUMS.txt` — SHA-256 verification checksums
+Download **v1.1.0** (Windows 10 1809+ / Windows 11, `win-x64`) from **[GitHub Releases](https://github.com/Abdulrhman774/ProjectExporter/releases)**:
+- `ProjectExporter-Setup-1.1.0.exe` — Windows installer (per-user or all-users, English & العربية, no .NET runtime required)
+- `ProjectExporter-1.1.0-portable.zip` — Self-contained .NET 10 portable ZIP (extract & run, no prerequisites)
+- `ProjectExporter.exe` (`publish-small`) — `< 1 MB` framework-dependent build (requires **.NET 10 Desktop Runtime**)
+- `SHA256SUMS.txt` — SHA-256 verification checksums
 
-> **Note**: The `1.0.0` installer is unsigned, so Windows SmartScreen may prompt (*More info → Run anyway*). Verify `SHA256SUMS.txt` first.
+> **Note**: The `1.1.0` installer and EXE are unsigned, so Windows SmartScreen may prompt (*More info → Run anyway*). Verify `SHA256SUMS.txt` first.
+
+---
+
+## What's New in 1.1.0
+
+- **Full Arabic / RTL UI & Independent Output Language**: Live `English` / `العربية` UI switch without restart, localized dropdowns across all 20 enum types, optional Arabic-Indic UI digits, independent AI prompt output language, and bundled Arabic installer (`Arabic.isl`).
+- **Optional Model Presets & Unified Panel**: New installs and Reset start with **None / Manual** (no hidden effects); consolidated **Splitting, Ordering, Format & Tree** panel with separate **Token Budget Preset**, **Max Tokens / File**, and **Safety Margin (%)** controls, **Effective Settings** table, and inline **Conflict Checker**.
+- **Unified Selection & Safer Exclusion Packs**: Unticked files in **Scan & Preview** are respected by **Run**, **Export All**, and **Raw Pack** (*Exclusion* vs *Exact list* mode), plus 13 data-driven **Exclusion Packs** (`packs.json`) with per-pack **Preview** and non-silent project detection.
+- **.NET 10 & Windows 10 1809+**: Retargeted to `net10.0-windows` with guarded DWM calls for Windows 10/11.
 
 ---
 
@@ -35,7 +44,7 @@ Download the latest Windows installer or portable ZIP from **GitHub Releases**:
 ## Documentation / التوثيق
 
 - **English User Guide** *(includes "For Developers" build & architecture guide)*: [docs/USER_GUIDE.en.md](docs/USER_GUIDE.en.md)
-- **دليل الاستخدام بالعربية (Arabic User Guide)**: [docs/USER_GUIDE.ar.md](docs/USER_GUIDE.ar.md)
+- **دليل الاستخدام بالعربية (Arabic User Guide)**: [docs/USER_GUIDE.ar.md](docs/USER_GUIDE.ar.md) · [PDF (AR)](docs/ProjectExporter-User-Guide-AR.pdf)
 - **Live Arabic/RTL UI (English & العربية)**: Switch **Settings → Interface Language** instantly (no restart) across the main window and all dialogs, with independent **Output Language**, **UI Number Format** (Western / Arabic-Indic), and bundled English/Arabic Inno Setup installer (`installer/Languages/Arabic.isl`).
 - **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 - **Security & Privacy**: [SECURITY.md](SECURITY.md)

@@ -17,26 +17,32 @@ namespace ProjectExporter.UiTests;
 
 internal static class Program
 {
-    // Small, documented allowlist of Latin words (3+ letters) permitted in Arabic UI:
-    // brand name, user-approved technical terms, model/framework names, file names/extensions, shortcuts, and font names.
+    // Tightened allowlist (v1.1.0). Multi-word brand/technical PHRASES are stripped first, so generic English
+    // words (Project, Code, Plus, Pro, Visual, Studio, Raw, Pack, Text, Default, Dark, Light, ...) are NOT allowed on their own.
+    private static readonly string[] AllowedPhrases =
+    [
+        "Project Exporter", "Raw Pack", "VS Code", "Visual Studio", "Plus / Go", "Pro / Enterprise", ".git/info/exclude",
+        "Lock Files", "ASP.NET", ".NET", "**/generated/**"
+    ];
+
+    // Single tokens: proper nouns, file/folder/identifier literals, approved technical terms.
     private static readonly HashSet<string> ArabicLatinAllowlist = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Brand & publisher
-        "Project", "Exporter", "ProjectExporter", "ByteCore", "Windows", "Abdulrhman774", "GitHub", "https", "com",
+        // Brand & publisher & URLs
+        "ProjectExporter", "ByteCore", "Windows", "Abdulrhman774", "GitHub", "https", "com",
         // User-approved technical terms kept in English
-        "Raw", "Pack", "Glob", "gitignore", "Git", "Markdown", "XML", "JSON", "Tokens", "Token", "Unicode", "WPF", "English",
-        // AI model names & plans
-        "Claude", "ChatGPT", "Gemini", "DeepSeek", "Manus", "Plus", "Pro", "Enterprise",
-        // Tech stacks & pack names (proper nouns)
-        "Angular", "ASP", "NET", "Node", "Python", "Docker", "Dockerfile", "Java", "JVM", "Gradle", "Maven", "Rust", "PHP", "Composer", "PHPUnit", "IDE", "Code", "SVG",
-        "Visual", "Studio", "JetBrains", "Eclipse", "Vim", "Sublime", "vscode", "vendor", "rlib", "rmeta", "pyvenv", "composer", "Cargo", "pom", "gradle", "package", "angular", "tsconfig", "pyproject", "requirements", "Thumbs", "desktop", "ini", "Store", "MACOSX",
-        // Filenames, extensions, markers & CLI/code tokens
-        "profiles", "packs", "locales", "selection", "MANIFEST", "TASK", "TREE", "END", "EXPORT", "MARKER", "HEAD",
-        "zip", "json", "txt", "exe", "git", "info", "exclude", "src", "wwwroot", "lib", "bin", "build", "dist", "target", "venv", "logs", "volumes", "packages", "toml", "mod", "sum", "mvn", "compose", "dockerignore", "cfg",
-        "html", "scss", "min", "lock", "map", "service", "generated", "UTF", "BOM", "SHA", "PATH", "AST", "Ctrl", "Esc", "RTL", "LTR",
-        // Theme swatch names & Windows font names (proper nouns)
-        "Burgundy", "Dark", "Light", "Midnight", "Forest", "Ocean", "Slate", "Rose", "System", "Crimson", "Emerald", "Amber", "Violet", "Default",
-        "Segoe", "Variable", "Text", "Cascadia", "Consolas", "Tahoma", "Arial", "Verdana", "Courier", "New", "Mono", "JetBrains", "Fira"
+        "Glob", "gitignore", "Git", "Markdown", "XML", "JSON", "Tokens", "Token", "Unicode", "WPF", "English",
+        // AI model / product names
+        "Claude", "ChatGPT", "Gemini", "DeepSeek", "Manus",
+        // Tech stack proper nouns
+        "Angular", "Node", "Python", "Docker", "Dockerfile", "Java", "JVM", "Gradle", "Maven", "Rust", "PHP", "Composer", "PHPUnit", "IDE", "SVG",
+        "JetBrains", "Eclipse", "Vim", "Sublime", "Cargo",
+        // Folder/file/identifier literals quoted inside Arabic sentences (identifiers, not prose)
+        "vscode", "vendor", "rlib", "rmeta", "pyvenv", "pom", "tsconfig", "pyproject", "requirements", "Thumbs", "desktop", "ini", "MACOSX", "Store",
+        "profiles", "packs", "locales", "MANIFEST", "TASK", "TREE", "END", "EXPORT", "MARKER", "HEAD",
+        "zip", "json", "txt", "exe", "src", "wwwroot", "lib", "bin", "build", "dist", "target", "venv", "logs", "volumes", "packages",
+        "toml", "mod", "sum", "mvn", "compose", "dockerignore", "cfg", "html", "scss", "min", "lock", "map",
+        "UTF", "BOM", "SHA", "PATH", "AST", "Ctrl", "Esc", "RTL", "LTR"
     };
 
     private static readonly Regex LatinWordRegex = new(@"[A-Za-z]{3,}", RegexOptions.Compiled);
@@ -195,6 +201,8 @@ internal static class Program
             }
 
             Console.WriteLine($"[PASS] Runtime Arabic literal scan: 0 untranslated offenders across ALL expanded tabs & dialogs.");
+            Console.WriteLine($"[UiTests] Allowed phrases: {string.Join(" | ", AllowedPhrases)}");
+            Console.WriteLine($"[UiTests] Allowed tokens ({ArabicLatinAllowlist.Count}): {string.Join(", ", ArabicLatinAllowlist.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))}");
             Console.WriteLine($"[PASS] BiDi directional isolate & punctuation order checks passed.");
             Console.WriteLine($"[PASS] UiTests rendered {rendered} full-height PNGs across en/ar/pseudo at 100%/150% scale (RTL + LTR log verified; layout warnings: {layoutWarnings}).");
             Console.WriteLine($"[UiTests] PNGs saved outside repo at: {outDir}");
@@ -362,6 +370,8 @@ internal static class Program
             // Skip collapsed/hidden subtrees (e.g., inactive tabs) and explicit LTR code/log panels
             if (cur is UIElement uie && uie.Visibility != Visibility.Visible) continue;
             if (cur is FrameworkElement feSkip && feSkip.Name is "LogListBox" or "QuickExtensionCombo") continue;
+            // Font family pickers show OS font names (e.g. "Segoe UI Variable Text") which are not translatable
+            if (cur is ComboBox fontBox && (ThemeService.UiFontChoices.Contains(fontBox.SelectedItem as string ?? "") || ThemeService.MonoFontChoices.Contains(fontBox.SelectedItem as string ?? ""))) continue;
 
             // Check TextBlock
             if (cur is TextBlock tb && !string.IsNullOrWhiteSpace(tb.Text))
@@ -465,6 +475,8 @@ internal static class Program
 
         // Strip isolated LTR fragments (e.g. embedded Windows file paths wrapped in U+2066...U+2069)
         var withoutIsolated = Regex.Replace(text, "\u2066[^\u2069]*\u2069", string.Empty);
+        foreach (var phrase in AllowedPhrases)
+            withoutIsolated = withoutIsolated.Replace(phrase, " ", StringComparison.OrdinalIgnoreCase);
 
         // Skip literal pattern lines inside pack tooltips (keep scanning the Arabic description line!)
         var lines = withoutIsolated.Split('\n');

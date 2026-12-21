@@ -9,7 +9,8 @@
 
 param(
     [switch]$SkipArtifacts,
-    [switch]$SkipGitHistory
+    [switch]$SkipGitHistory,
+    [switch]$RequireTerms
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,6 +31,8 @@ if (Test-Path $termsFile) {
 } else {
     Write-Host "[privacy-check] Note: .privacy-terms.local not found (copy .privacy-terms.local.example to add custom terms). Running built-in checks only." -ForegroundColor Yellow
 }
+
+$termsLoaded = $forbiddenTerms.Count
 
 # Built-in generic secret & machine-path patterns (always active)
 $builtInRegexes = @(
@@ -226,5 +229,12 @@ if ($hits.Count -gt 0) {
     exit 1
 }
 
-Write-Host "[PASS] privacy-check: 0 hits across working tree, git history, and artifacts." -ForegroundColor Green
+if ($termsLoaded -eq 0) {
+    Write-Host "[PASS-PARTIAL] privacy-check: built-in checks (secrets, machine paths, PDF metadata) found 0 hits." -ForegroundColor Yellow
+    Write-Host "[NOTICE] NO custom forbidden terms were checked because .privacy-terms.local is missing or empty. Personal-term protection was NOT verified." -ForegroundColor Yellow
+    if ($RequireTerms) { Write-Host "[FAIL] -RequireTerms was set but no terms were loaded." -ForegroundColor Red; exit 1 }
+    exit 0
+}
+
+Write-Host "[PASS] privacy-check: 0 hits ($termsLoaded custom term(s) + built-in checks) across working tree, git history, and artifacts." -ForegroundColor Green
 exit 0

@@ -9,7 +9,7 @@
     <AssemblyName>ProjectExporter</AssemblyName>
     <RootNamespace>ProjectExporter</RootNamespace>
     <!-- Single source of truth for app version (read by EXE, About window, installer, and docs) -->
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <Company>ByteCore</Company>
     <Product>Project Exporter</Product>
     <Copyright>Copyright (c) 2026 ByteCore. All rights reserved.</Copyright>
