@@ -1,0 +1,86 @@
+=== File 1 of 1 ===
+
+============================================================
+PROJECT STRUCTURE
+============================================================
+
+Generated: <TIMESTAMP>
+
+------------------------------------------------------------
+ROOT: <SAMPLE_ROOT>
+------------------------------------------------------------
+
+GoldenSampleProject/
+├── src/
+│   ├── Services/
+│   │   └── Greeter.cs
+│   └── Program.cs
+├── tests/
+│   └── GreeterTests.cs
+├── deploy.sh
+└── README.md
+
+
+============================================================
+SUMMARY
+============================================================
+
+Roots       : 1
+Directories : 3
+Files       : 5
+Max Depth   : Unlimited
+Deepest     : 3
+
+
+============================================================
+PATH: <SAMPLE_ROOT>\deploy.sh
+============================================================
+
+#!/bin/sh
+echo deploy
+
+
+
+============================================================
+PATH: <SAMPLE_ROOT>\README.md
+============================================================
+
+# SampleApp
+A tiny synthetic project for snapshot tests.
+
+
+
+============================================================
+PATH: <SAMPLE_ROOT>\src\Program.cs
+============================================================
+
+using SampleApp.Services;
+Console.WriteLine(new Greeter().Hello("Alice"));
+
+
+
+============================================================
+PATH: <SAMPLE_ROOT>\src\Services\Greeter.cs
+============================================================
+
+namespace SampleApp.Services;
+public class Greeter
+{
+    public string Hello(string name) => $"Hello, {name}!";
+}
+
+
+
+============================================================
+PATH: <SAMPLE_ROOT>\tests\GreeterTests.cs
+============================================================
+
+namespace SampleApp.Tests;
+public class GreeterTests { public void Test() { } }
+
+
+
+# Task
+
+Review this sample codebase and report any bugs.
+

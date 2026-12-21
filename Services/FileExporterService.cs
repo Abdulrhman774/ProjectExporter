@@ -459,34 +459,34 @@ public sealed class FileExporterService
         }
 
         var prefix = string.IsNullOrWhiteSpace(options.OutputPrefix) ? Defaults.DefaultOutputPrefix : options.OutputPrefix.Trim();
-        var profileTag = !string.IsNullOrWhiteSpace(options.ProfileId) && !options.ProfileId.Equals("custom", StringComparison.OrdinalIgnoreCase)
+        var profileTag = options.IncludeProfileTagInFilename &&
+                         !string.IsNullOrWhiteSpace(options.ProfileId) &&
+                         !options.ProfileId.Equals("none", StringComparison.OrdinalIgnoreCase) &&
+                         !options.ProfileId.Equals("custom", StringComparison.OrdinalIgnoreCase)
             ? options.ProfileId.Trim().ToLowerInvariant()
             : null;
         var fileExt = GetOutputExtension(options.Format);
-        var isManus = string.Equals(profileTag, "manus", StringComparison.OrdinalIgnoreCase);
 
-        if (isManus && InstructionFileDetector.IsExecutableOrScript("out" + fileExt))
+        if (options.SkipExecutableScripts && InstructionFileDetector.IsExecutableOrScript("out" + fileExt))
             fileExt = ".md";
 
         // ==================== RAW PACK DELIVERY MODE ====================
         if (options.DeliveryMode == ExportDeliveryMode.RawPack)
         {
             return await ExportRawPackCoreAsync(
-                options, scan, filesToExport, resolvedPaths, outDir, prefix, profileTag, isManus,
+                options, scan, filesToExport, resolvedPaths, outDir, prefix, profileTag,
                 skippedInstructionFiles, progress, Log, cancellationToken);
         }
 
-        // ==================== TREE BUDGET (Full / Dirs-Only 10% cap + TREE.md / Separate / None) ====================
+        // ==================== TREE BUDGET (single TreeInOutput setting) ====================
         int? maxLines = options.MaxLinesPerOutputFile is > 0 ? options.MaxLinesPerOutputFile : null;
         string? inlineTreeText = null;
         string? separateFullTreeText = null;
 
         var effectiveTreeMode = options.TreeInOutput;
-        // Backwards compatibility when TreePlacement is explicitly None
-        if (options.TreePlacement == StructureTreePlacement.None && string.IsNullOrWhiteSpace(options.PrependHeaderText))
-            effectiveTreeMode = TreeInOutputMode.None;
-        else if (options.TreePlacement == StructureTreePlacement.SeparateFile && effectiveTreeMode == TreeInOutputMode.Full)
-            effectiveTreeMode = TreeInOutputMode.SeparateTreeFile;
+        // If caller explicitly supplied PrependHeaderText (e.g. Export All) while TreeInOutput is None, render it inline
+        if (effectiveTreeMode == TreeInOutputMode.None && !string.IsNullOrWhiteSpace(options.PrependHeaderText))
+            effectiveTreeMode = TreeInOutputMode.Full;
 
         if (effectiveTreeMode != TreeInOutputMode.None && resolvedPaths.Count > 0)
         {
@@ -524,7 +524,7 @@ public sealed class FileExporterService
                 }, null, null, cancellationToken);
                 if (fullRes.Success) separateFullTreeText = fullRes.PreviewText;
             }
-            else if (effectiveTreeMode == TreeInOutputMode.SeparateTreeFile)
+            else if (effectiveTreeMode is TreeInOutputMode.SeparateTreeFile or TreeInOutputMode.SeparateManifestFile)
             {
                 separateFullTreeText = options.PrependHeaderText;
                 if (string.IsNullOrWhiteSpace(separateFullTreeText))
@@ -564,10 +564,8 @@ public sealed class FileExporterService
 
         string? treeText = inlineTreeText ?? separateFullTreeText;
 
-        // Effective per-file limits:
-        // - InlineContext: strict enforcement (whichever hits first splits & slices long files)
-        // - SandboxTool / IdeAgent: per-file limits are SOFT WARNINGS ONLY (no forced slicing/splitting unless ByFileCount/ByFolder)!
-        bool enforceStrictPerFileLimits = options.ReadingMode == ProfileReadingMode.InlineContext;
+        // Effective per-file limits: controlled exclusively by explicit LimitEnforcement (no hidden ReadingMode override!)
+        bool enforceStrictPerFileLimits = options.LimitEnforcement == LimitEnforcementMode.Strict;
 
         int? rawMaxTokens = options.MaxTokensPerOutputFile is > 0
             ? options.MaxTokensPerOutputFile
@@ -747,7 +745,7 @@ public sealed class FileExporterService
                 using var writer = new StreamWriter(outputPath, append: false, utf8NoBom);
 
                 bool isClaudeXml = options.Format == OutputFormat.Xml && options.XmlSchema == XmlSchemaKind.ClaudeDocuments;
-                bool isGeminiXml = options.Format == OutputFormat.Xml && string.Equals(profileTag, "gemini", StringComparison.OrdinalIgnoreCase);
+                bool isGeminiXml = options.Format == OutputFormat.Xml && options.XmlSchema == XmlSchemaKind.GeminiPromptContext;
 
                 if (options.Format == OutputFormat.Xml)
                 {
@@ -891,9 +889,9 @@ public sealed class FileExporterService
         }
 
         // Separate TREE.md or MANIFEST.md (still written flat in outDir!)
-        if (effectiveTreeMode is TreeInOutputMode.DirectoriesOnlyWithCounts or TreeInOutputMode.SeparateTreeFile)
+        if (effectiveTreeMode is TreeInOutputMode.DirectoriesOnlyWithCounts or TreeInOutputMode.SeparateTreeFile or TreeInOutputMode.SeparateManifestFile)
         {
-            if (isManus && options.TreePlacement == StructureTreePlacement.SeparateFile)
+            if (effectiveTreeMode == TreeInOutputMode.SeparateManifestFile || options.WriteManifestFile)
             {
                 var manifestPath = Path.Combine(outDir, "MANIFEST.md");
                 var manifestText = BuildManusManifest(separateFullTreeText ?? treeText, manifestIndex, !string.IsNullOrWhiteSpace(effectiveTask));
@@ -901,7 +899,7 @@ public sealed class FileExporterService
                 var mKb = Math.Round(new FileInfo(manifestPath).Length / 1024.0, 1);
                 var mTok = estimator.EstimateTokens(manifestText);
                 createdFiles.Insert(0, new CreatedOutputFile(manifestPath, manifestIndex.Count, mKb, mTok, 0, CountLines(manifestText), "Manifest"));
-                Log(LogLevel.Info, $"Created Manus manifest: {manifestPath} ({mKb:0.0} KB, ~{mTok:N0} tokens)");
+                Log(LogLevel.Info, $"Created manifest: {manifestPath} ({mKb:0.0} KB, ~{mTok:N0} tokens)");
             }
             else if (!string.IsNullOrWhiteSpace(separateFullTreeText))
             {
@@ -963,8 +961,7 @@ public sealed class FileExporterService
         _cacheService.SaveEntry(cacheKey, fingerprint, createdFiles.Select(c => c.FilePath));
 
         var overhead = ProfileAnalyzerService.CalculateOverhead(filesToExport, options.Format, options.XmlSchema, options.Metadata, estimator, options.DeliveryMode);
-        var builtInProfiles = TargetProfileService.CreateBuiltInProfiles();
-        var activeProfile = builtInProfiles.FirstOrDefault(p => p.Id.Equals(options.ProfileId, StringComparison.OrdinalIgnoreCase)) ?? builtInProfiles.Last();
+        var activeProfile = ResolveActiveProfile(options);
         var profileWarnings = ProfileAnalyzerService.AnalyzeWarnings(
             activeProfile, filesToExport, createdFiles, options.Format,
             options.ReadingMode, options.DeliveryMode,
@@ -1011,7 +1008,6 @@ public sealed class FileExporterService
         string outDir,
         string prefix,
         string? profileTag,
-        bool isManus,
         int skippedInstructionFiles,
         IProgress<ExportProgress>? progress,
         Action<LogLevel, string> log,
@@ -1034,10 +1030,10 @@ public sealed class FileExporterService
             ct.ThrowIfCancellationRequested();
             var item = filesToExport[i];
 
-            if (isManus && InstructionFileDetector.IsExecutableOrScript(item.FullPath))
+            if (options.SkipExecutableScripts && InstructionFileDetector.IsExecutableOrScript(item.FullPath))
             {
                 skippedScripts++;
-                log(LogLevel.Warning, $"Manus Raw Pack: skipped executable/script file: {item.RelativePath}");
+                log(LogLevel.Warning, $"Raw Pack: skipped executable/script file: {item.RelativePath}");
                 continue;
             }
 
@@ -1081,10 +1077,10 @@ public sealed class FileExporterService
         var sb = new StringBuilder();
         sb.AppendLine("# MANIFEST\n");
         sb.AppendLine($"> Raw Pack export ({manifestRows.Count} files, ~{totalTokens:N0} est. tokens). Files preserve original folder structure with zero wrappers.\n");
-        if (isManus)
-            sb.AppendLine("> Note: Manus in-app viewer displays only the first ~1,500 lines (display only; full file is readable by code). Uploads expire after 48 hours.\n");
+        if (!string.IsNullOrWhiteSpace(options.RawPackNote))
+            sb.AppendLine($"> Note: {options.RawPackNote}\n");
         if (skippedScripts > 0)
-            sb.AppendLine($"> Note: {skippedScripts} executable/script file(s) were omitted for Manus safety.\n");
+            sb.AppendLine($"> Note: {skippedScripts} executable/script file(s) were omitted (SkipExecutableScripts enabled).\n");
 
         if (!string.IsNullOrWhiteSpace(compactTree))
         {
@@ -1130,8 +1126,7 @@ public sealed class FileExporterService
         }
 
         var overhead = ProfileAnalyzerService.CalculateOverhead(filesToExport, options.Format, options.XmlSchema, options.Metadata, estimator, ExportDeliveryMode.RawPack);
-        var builtIn = TargetProfileService.CreateBuiltInProfiles();
-        var activeProfile = builtIn.FirstOrDefault(p => p.Id.Equals(options.ProfileId, StringComparison.OrdinalIgnoreCase)) ?? builtIn.Last();
+        var activeProfile = ResolveActiveProfile(options);
         var warnings = ProfileAnalyzerService.AnalyzeWarnings(
             activeProfile, filesToExport, createdFiles, options.Format,
             options.ReadingMode, ExportDeliveryMode.RawPack,
@@ -1328,7 +1323,7 @@ public sealed class FileExporterService
 
         lines += options.Format switch
         {
-            OutputFormat.Xml when string.Equals(profileTag, "gemini", StringComparison.OrdinalIgnoreCase) => 5,
+            OutputFormat.Xml when options.XmlSchema == XmlSchemaKind.GeminiPromptContext => 5,
             OutputFormat.Xml => 3,
             OutputFormat.MarkdownXmlHybrid => 2,
             OutputFormat.Json => 2,
@@ -1779,35 +1774,45 @@ public sealed class FileExporterService
     public const string TruncationCheckSentence =
         "First tell me the last END OF EXPORT marker you can see; if you cannot see it, stop and tell me the last file path you can see.";
 
+    private static TargetProfile ResolveActiveProfile(ExportFilesOptions options)
+    {
+        if (options.ActiveProfile is not null)
+            return options.ActiveProfile;
+
+        var builtIn = TargetProfileService.CreateBuiltInProfiles();
+        return builtIn.FirstOrDefault(p => p.Id.Equals(options.ProfileId, StringComparison.OrdinalIgnoreCase))
+               ?? builtIn.First(p => p.IsCustom);
+    }
+
     private static string BuildEffectiveTaskText(ExportFilesOptions options)
     {
         var raw = options.TaskInstructions?.Trim() ?? string.Empty;
-        var profileId = options.ProfileId?.ToLowerInvariant() ?? "custom";
-        bool hasAny = !string.IsNullOrWhiteSpace(raw) || !string.IsNullOrWhiteSpace(options.GeminiFinalConstraints) || options.IncludeTruncationCheckText;
+        bool hasAny = !string.IsNullOrWhiteSpace(raw) ||
+                      !string.IsNullOrWhiteSpace(options.GeminiFinalConstraints) ||
+                      options.ClaudeAskToQuoteFirst ||
+                      options.IncludeTruncationCheckText;
         if (!hasAny) return string.Empty;
 
         string core = raw;
-        if (profileId == "claude" && options.ClaudeAskToQuoteFirst)
+        if (options.ClaudeAskToQuoteFirst)
         {
             const string quoteHint = "Before answering, first quote the most relevant passages and file paths from the documents above.";
             core = string.IsNullOrWhiteSpace(core) ? quoteHint : $"{quoteHint}\n\n{core}";
         }
-        else if (profileId == "gemini")
+
+        var anchor = options.TaskAnchorPrefix?.Trim();
+        if (!string.IsNullOrWhiteSpace(anchor) && !string.IsNullOrWhiteSpace(core) &&
+            !core.StartsWith(anchor.TrimEnd(','), StringComparison.OrdinalIgnoreCase))
         {
-            var sb = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(core))
-            {
-                if (!core.StartsWith("Based on the information above", StringComparison.OrdinalIgnoreCase))
-                    sb.Append("Based on the information above, ");
-                sb.Append(core);
-            }
-            var c = options.GeminiFinalConstraints?.Trim();
-            if (!string.IsNullOrWhiteSpace(c))
-            {
-                if (sb.Length > 0) sb.AppendLine().AppendLine();
-                sb.Append("Critical constraints: ").Append(c);
-            }
-            core = sb.ToString();
+            core = $"{anchor} {core}";
+        }
+
+        var constraints = options.GeminiFinalConstraints?.Trim();
+        if (!string.IsNullOrWhiteSpace(constraints))
+        {
+            core = string.IsNullOrWhiteSpace(core)
+                ? $"Critical constraints: {constraints}"
+                : $"{core}\n\nCritical constraints: {constraints}";
         }
 
         if (options.IncludeTruncationCheckText)
@@ -1835,7 +1840,7 @@ public sealed class FileExporterService
             writer.WriteLine("  </instructions>");
             return;
         }
-        if (string.Equals(profileTag, "deepseek", StringComparison.OrdinalIgnoreCase) || options.NoSystemPromptHint)
+        if (options.SingleUserMessageTaskStyle || options.NoSystemPromptHint)
         {
             writer.WriteLine("# Instructions");
             writer.WriteLine();

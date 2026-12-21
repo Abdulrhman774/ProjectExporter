@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/src/tests</PathMap>
+    <DefaultItemExcludes>$(DefaultItemExcludes);GoldenSnapshots\**</DefaultItemExcludes>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Models\Defaults.cs" Link="Models\Defaults.cs" />
+    <Compile Include="..\..\Models\LogEntry.cs" Link="Models\LogEntry.cs" />
+    <Compile Include="..\..\Models\ExportOptionsEnums.cs" Link="Models\ExportOptionsEnums.cs" />
+    <Compile Include="..\..\Models\TargetProfileModels.cs" Link="Models\TargetProfileModels.cs" />
+    <Compile Include="..\..\Models\ScanModels.cs" Link="Models\ScanModels.cs" />
+    <Compile Include="..\..\Models\ExportFilesModels.cs" Link="Models\ExportFilesModels.cs" />
+    <Compile Include="..\..\Models\ExportStructureModels.cs" Link="Models\ExportStructureModels.cs" />
+    <Compile Include="..\..\Models\AppSettings.cs" Link="Models\AppSettings.cs" />
+    <Compile Include="..\..\Services\AppLogger.cs" Link="Services\AppLogger.cs" />
+    <Compile Include="..\..\Services\SettingsService.cs" Link="Services\SettingsService.cs" />
+    <Compile Include="..\..\Services\TargetProfileService.cs" Link="Services\TargetProfileService.cs" />
+    <Compile Include="..\..\Services\InstructionFileDetector.cs" Link="Services\InstructionFileDetector.cs" />
+    <Compile Include="..\..\Services\ProfileAnalyzerService.cs" Link="Services\ProfileAnalyzerService.cs" />
+    <Compile Include="..\..\Services\ExportConflictChecker.cs" Link="Services\ExportConflictChecker.cs" />
+    <Compile Include="..\..\Services\CalibrationService.cs" Link="Services\CalibrationService.cs" />
+    <Compile Include="..\..\Services\ChipListHelper.cs" Link="Services\ChipListHelper.cs" />
+    <Compile Include="..\..\Services\GlobMatcher.cs" Link="Services\GlobMatcher.cs" />
+    <Compile Include="..\..\Services\GitIgnoreMatcher.cs" Link="Services\GitIgnoreMatcher.cs" />
+    <Compile Include="..\..\Services\TokenEstimator.cs" Link="Services\TokenEstimator.cs" />
+    <Compile Include="..\..\Services\SecretDetector.cs" Link="Services\SecretDetector.cs" />
+    <Compile Include="..\..\Services\EncodingDetector.cs" Link="Services\EncodingDetector.cs" />
+    <Compile Include="..\..\Services\ContentCleaner.cs" Link="Services\ContentCleaner.cs" />
+    <Compile Include="..\..\Services\CodeOutlineExtractor.cs" Link="Services\CodeOutlineExtractor.cs" />
+    <Compile Include="..\..\Services\NoiseDetector.cs" Link="Services\NoiseDetector.cs" />
+    <Compile Include="..\..\Services\GitService.cs" Link="Services\GitService.cs" />
+    <Compile Include="..\..\Services\IncrementalCacheService.cs" Link="Services\IncrementalCacheService.cs" />
+    <Compile Include="..\..\Services\FileExporterService.cs" Link="Services\FileExporterService.cs" />
+    <Compile Include="..\..\Services\StructureExporterService.cs" Link="Services\StructureExporterService.cs" />
+    <Compile Include="..\..\Services\ExportAllService.cs" Link="Services\ExportAllService.cs" />
+    <Compile Include="..\..\Services\CliRunner.cs" Link="Services\CliRunner.cs" />
+  </ItemGroup>
+</Project>

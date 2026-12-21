@@ -4,6 +4,24 @@ All notable changes to **Project Exporter** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Phase 1a (Optional Profiles & Zero Hidden Effects)**:
+  - Added `"None / Manual"` (`id: "none"`) as the neutral default for new installs and Reset (existing users keep their current profile on upgrade).
+  - Removed all hardcoded `profileId` branches from `FileExporterService`; every profile behavior is now an explicit, clonable setting (`LimitEnforcement`, `IncludeProfileTagInFilename`, `SkipExecutableScripts`, `WriteManifestFile`, `SingleUserMessageTaskStyle`, `TaskAnchorPrefix`, `XmlSchemaKind.GeminiPromptContext`, `SortOrder` manual override).
+  - Rule A: Any manually typed per-file limit (UI or CLI) is now always enforced strictly unless `LimitEnforcement` is explicitly set to `SoftWarningsOnly` (`--limit-enforcement soft`).
+  - Merged `TreePlacement` + `TreeInOutput` into a single `TreeInOutput` setting (with safe `settings.json` v6→v7 and `profiles.json` v3→v4 migrations).
+  - Added `ExportConflictChecker` (6 non-blocking conflict rules) and `BuildEffectiveSettings` source attribution, plus golden-file snapshot regression tests under `tests/ProjectExporter.SelfTests/GoldenSnapshots/`.
+- Retargeted project and self-tests to **.NET 10** (`net10.0-windows` / `net10.0`).
+- Hardened **Windows 10 1809+ (build 17763+)** compatibility: guarded Windows 11-only rounded-corner DWM attribute (`DWMWA_WINDOW_CORNER_PREFERENCE`, build 22000+), added Win10 1809–1909 dark title bar fallback (attribute `19` vs `20`), and set `MinVersion=10.0.17763` in `installer/ProjectExporter.iss`.
+- Moved the 18-suite self-test harness into the repository at `tests/ProjectExporter.SelfTests/` using relative paths and synthetic privacy-safe fixtures only.
+
+## [1.0.1] - 2026-12-20
+
+### Security / Privacy
+- Privacy hardening: removed build paths from binaries (`Deterministic=true`, `PathMap`, `IncludeSourceRevisionInInformationalVersion=false`, `DebugType=none`), and added local privacy-check guard script (`scripts/privacy-check.ps1`).
+
 ## [1.0.0] - 2026-12-20
 
 ### Added
@@ -19,4 +37,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Appearance & UX**: 9 instant themes (including **Burgundy**, Dark, Light, Follow System, Midnight Blue, Forest Green, Amethyst Purple, Sunset Amber, Slate Gray), custom accent color picker, 90%–150% UI scale (`Ctrl+Plus`/`Ctrl+Minus`/`Ctrl+0`), instant Clear + Undo (`Ctrl+Z`), History (last 50 exports), Watch mode, CLI headless mode (`--silent --run`), single-instance forwarding, and per-user Windows Explorer right-click integration.
 - **Installer & Bilingual Documentation**: Inno Setup 6 installer (`ProjectExporter-Setup-1.0.0.exe`), portable ZIP, SHA-256 checksums, and complete English + Arabic user guides (`docs/USER_GUIDE.en.md` and `docs/USER_GUIDE.ar.md`).
 
+[1.0.1]: https://github.com/Abdulrhman774/ProjectExporter/releases/tag/v1.0.1
 [1.0.0]: https://github.com/Abdulrhman774/ProjectExporter/releases/tag/v1.0.0

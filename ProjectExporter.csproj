@@ -2,20 +2,28 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <AssemblyName>ProjectExporter</AssemblyName>
     <RootNamespace>ProjectExporter</RootNamespace>
     <!-- Single source of truth for app version (read by EXE, About window, installer, and docs) -->
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Company>ByteCore</Company>
     <Product>Project Exporter</Product>
-    <Copyright>Copyright (c) ByteCore. All rights reserved.</Copyright>
+    <Copyright>Copyright (c) 2026 ByteCore. All rights reserved.</Copyright>
     <Description>Modern Windows desktop tool to export project source files and directory structures.</Description>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
+
+    <!-- Privacy & reproducible build hardening (strip local paths & commit hashes from binaries) -->
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
 
     <!-- Single-file self-contained publish defaults -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -23,8 +31,6 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <DebugType>none</DebugType>
-    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <ItemGroup>

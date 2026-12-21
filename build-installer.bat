@@ -82,6 +82,14 @@ echo [Step 4/4] Generating dist\SHA256SUMS.txt...
 powershell -NoProfile -Command "$files = Get-ChildItem 'dist' -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object Name; $lines = foreach ($f in $files) { $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); \"$h  $($f.Name)\" }; Set-Content -Path 'dist\SHA256SUMS.txt' -Value $lines -Encoding ASCII"
 
 echo.
+echo [Step 5/5] Running privacy guard (scripts\privacy-check.ps1)...
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\privacy-check.ps1"
+if %ERRORLEVEL% NEQ 0 (
+    echo [ERROR] Privacy check failed! Fix reported hits before distributing.
+    exit /b %ERRORLEVEL%
+)
+
+echo.
 echo ============================================================
 echo   DONE! Release artifacts in %CD%\dist\:
 dir /b dist

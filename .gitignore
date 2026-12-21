@@ -24,6 +24,9 @@ PE_Test*/
 *.bak
 *.log
 
+# Local privacy guard terms (NEVER commit)
+.privacy-terms.local
+
 # Windows Explorer & OS metadata
 Thumbs.db
 ehthumbs.db

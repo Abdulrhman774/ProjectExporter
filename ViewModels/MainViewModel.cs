@@ -10,6 +10,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using ProjectExporter.Models;
 using ProjectExporter.Services;
+using ThemeMode = ProjectExporter.Models.ThemeMode;
 using ProjectExporter.Views;
 
 namespace ProjectExporter.ViewModels;
@@ -532,7 +533,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         AppLogger.PruneOldLogs();
         var profiles = _profileService.LoadProfiles((lvl, msg) => AddLog(lvl, msg));
-        FilesVm.LoadProfilesList(profiles, "custom");
+        FilesVm.LoadProfilesList(profiles, "none");
         StartProfilesFileWatcher();
 
         var settings = _settingsService.Load();
@@ -737,7 +738,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var list = FilesVm.TargetProfiles.ToList();
         if (_profileService.DeleteModel(list, FilesVm.SelectedTargetProfile))
         {
-            FilesVm.LoadProfilesList(list, "custom");
+            FilesVm.LoadProfilesList(list, "none");
             AddLog(LogLevel.Info, $"Deleted model profile \"{name}\".");
         }
     }
@@ -1431,7 +1432,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool ConfirmOverwriteIfNeeded(string outputDir, string prefix, string? profileId, string ext)
     {
         if (!ConfirmBeforeOverwrite) return true;
-        var tag = !string.IsNullOrWhiteSpace(profileId) && !profileId.Equals("custom", StringComparison.OrdinalIgnoreCase) ? $"_{profileId}" : "";
+        var tag = !string.IsNullOrWhiteSpace(profileId) &&
+                  !profileId.Equals("none", StringComparison.OrdinalIgnoreCase) &&
+                  !profileId.Equals("custom", StringComparison.OrdinalIgnoreCase) ? $"_{profileId}" : "";
         var candidate = Path.Combine(outputDir, $"{prefix}{tag}_1{ext}");
         if (!File.Exists(candidate)) return true;
 

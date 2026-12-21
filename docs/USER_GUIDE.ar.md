@@ -2,7 +2,7 @@
 
 # دليل استخدام Project Exporter (العربية)
 
-**الإصدار**: `1.0.0` · **الناشر**: `ByteCore` · **النظام**: `Windows 10/11 (win-x64)` · **المستودع**: [Abdulrhman774/ProjectExporter](https://github.com/Abdulrhman774/ProjectExporter)
+**الإصدار**: `1.0.1` · **الناشر**: `ByteCore` · **النظام**: `Windows 10 (1809+) / Windows 11 (win-x64)` · **المستودع**: [Abdulrhman774/ProjectExporter](https://github.com/Abdulrhman774/ProjectExporter)
 
 ---
 
@@ -27,7 +27,7 @@
 - **النسخة المحمولة (`ProjectExporter-1.0.0-portable.zip`)**:
   - فك الضغط في أي مجلد وشغّل `ProjectExporter.exe` مباشرة. لا يحتاج تثبيتًا ولا يتطلب تثبيت `.NET` مسبقًا.
 - **النسخة الصغيرة (`publish-small\ProjectExporter.exe`)**:
-  - حجمها أقل من 1 ميجابايت، لكنها تتطلب وجود `.NET 8 Desktop Runtime` على Windows.
+  - حجمها أقل من 1 ميجابايت، لكنها تتطلب وجود `.NET 10 Desktop Runtime` على `Windows 10 (1809+)` أو `Windows 11`.
 
 > **ملاحظة Windows SmartScreen**: لأن إصدار `1.0.0` غير موقّع رقميًا حاليًا، قد يعرض Windows رسالة *"Windows protected your PC"*. تحقّق من بصمة الملف عبر `SHA256SUMS.txt` ثم اضغط **More info ← Run anyway**.
 
@@ -157,7 +157,8 @@ ProjectExporter.exe "D:\MyApp" --profile deepseek --task "Find bugs" --output "D
 - `--preset "<name>"` — تحميل إعداد محفوظ
 - `--task "<text>"` / `--task-file "<path>"` — تحديد نص المهمة
 - `--format PlainText|Markdown|MarkdownXmlHybrid|Xml|Json` — تغيير التنسيق
-- `--max-lines <N>` / `--max-tokens <N>` / `--max-chars <N>` — تحديد الحدود
+- `--max-lines <N>` / `--max-tokens <N>` / `--max-chars <N>` — تحديد الحدود (تُطبَّق بصرامة تلقائيًا إلا إذا مرّرت `--limit-enforcement soft`)
+- `--limit-enforcement strict|soft` — اختيار التطبيق الصارم أو التحذيرات الناعمة فقط
 - `--output "<path>"` — تحديد مسار الإخراج
 - `--data-dir "<path>"` — تحديد مجلد بيانات مخصص بدل `%APPDATA%\ProjectExporter`
 - `--run --silent` — تشغيل صامت دون واجهة رسومية (يعيد `0` عند النجاح أو `1` عند الخطأ)
@@ -181,7 +182,7 @@ ProjectExporter.exe "D:\MyApp" --profile deepseek --task "Find bugs" --output "D
 ## 11. حل المشكلات والأسئلة الشائعة والقيود المعروفة
 
 - **"النموذج قرأ جزءًا فقط من الملفات"**: فعّل `END OF EXPORT marker` و`Truncation check sentence`، ثم استخدم `Calibrate...` (أو تبويب `App Banner %`) لحساب الحد الحقيقي وتطبيق `× 0.8`.
-- **"لماذا حجم الملف التنفيذي ~68 MB؟"**: لأنه يدمج بيئة `.NET 8 Desktop Runtime` كاملة ليعمل فورًا دون تثبيت أي متطلبات. إذا كان `.NET 8` مثبتًا لديك، استخدم النسخة الصغيرة (`< 1 MB`) من `build-small.bat`.
+- **"لماذا حجم الملف التنفيذي ~68 MB؟"**: لأنه يدمج بيئة `.NET 10 Desktop Runtime` كاملة ليعمل فورًا دون تثبيت أي متطلبات على `Windows 10 (1809+)` و`Windows 11`. إذا كان `.NET 10` مثبتًا لديك، استخدم النسخة الصغيرة (`< 1 MB`) من `build-small.bat`.
 - **"ظهرت رسالة Windows SmartScreen"**: الإصدار غير موقّع رقميًا حاليًا؛ تحقّق من `SHA256SUMS.txt` ثم اختر `More info ← Run anyway`.
 - **"تلف ملف `profiles.json` بعد التعديل اليدوي"**: ينشئ التطبيق تلقائيًا نسخة احتياطية باسم `profiles.json.bak` ويعود بأمان للإعدادات الافتراضية دون تعطل.
 - **"لا يظهر تكامل `Git`"**: ثبّت `Git for Windows` وتأكد من وجود `git.exe` في `PATH`. باقي المزايا تعمل كاملة بدونه.

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File 1 of 1 -->
+<prompt>
+  <context>
+  <project_structure><![CDATA[
+ROOT: <SAMPLE_ROOT>
+GoldenSampleProject/  (0 files, 0 B)
+├── src/  (0 files, 0 B)
+│   └── Services/  (0 files, 0 B)
+└── tests/  (0 files, 0 B)
+]]></project_structure>
+  <file path="README.md" tokens="15" lines="3"><![CDATA[
+# SampleApp
+A tiny synthetic project for snapshot tests.
+
+]]></file>
+  <file path="src/Program.cs" tokens="23" lines="3"><![CDATA[
+using SampleApp.Services;
+Console.WriteLine(new Greeter().Hello("Alice"));
+
+]]></file>
+  <file path="deploy.sh" tokens="7" lines="3"><![CDATA[
+#!/bin/sh
+echo deploy
+
+]]></file>
+  <file path="src/Services/Greeter.cs" tokens="33" lines="6"><![CDATA[
+namespace SampleApp.Services;
+public class Greeter
+{
+    public string Hello(string name) => $"Hello, {name}!";
+}
+
+]]></file>
+  <file path="tests/GreeterTests.cs" tokens="23" lines="3"><![CDATA[
+namespace SampleApp.Tests;
+public class GreeterTests { public void Test() { } }
+
+]]></file>
+  </context>
+  <task>
+First tell me the last END OF EXPORT marker you can see; if you cannot see it, stop and tell me the last file path you can see.
+
+Based on the information above, Review this sample codebase and report any bugs.
+  </task>
+</prompt>
+<!-- END OF EXPORT FILE 1 of 1; last path: tests/GreeterTests.cs; last line: 51 -->

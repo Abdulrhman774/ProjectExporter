@@ -29,6 +29,14 @@ Write-Host "============================================================" -Foreg
 Write-Host "  ByteCore GitHub Publisher — $FullRepo ($Tag)" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
+# 0. Run mandatory privacy guard before any commit or push
+Write-Host "`n[0/7] Running privacy guard (scripts/privacy-check.ps1)..." -ForegroundColor Green
+& (Join-Path $PSScriptRoot "scripts\privacy-check.ps1")
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[ABORTED] Privacy check failed. Fix all reported hits before publishing." -ForegroundColor Red
+    exit 1
+}
+
 # 1. Check required CLI tools
 $missing = @()
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { $missing += "Git.Git" }

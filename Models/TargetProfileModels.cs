@@ -35,21 +35,29 @@ public sealed class CalibrationRecord
 
 public sealed class TargetProfile
 {
-    public const int CurrentProfileSchemaVersion = 3;
+    public const int CurrentProfileSchemaVersion = 4;
 
     // Defaults to 0 so legacy JSON files without "SchemaVersion" always trigger safe migration
     public int SchemaVersion { get; set; } = 0;
-    public string Id { get; set; } = "custom";
-    public string Name { get; set; } = "Custom / Manual";
+    public string Id { get; set; } = "none";
+    public string Name { get; set; } = "None / Manual";
     public string Description { get; set; } = string.Empty;
     public bool IsCustom { get; set; }
     public bool IsUserCreated { get; set; }
     public bool LimitsVerified { get; set; }
 
-    // Reading mode & delivery mode
+    // Reading mode, limit enforcement & delivery mode (all explicit, zero hidden profileId branches)
     public ProfileReadingMode ReadingMode { get; set; } = ProfileReadingMode.InlineContext;
+    public LimitEnforcementMode LimitEnforcement { get; set; } = LimitEnforcementMode.Strict;
     public ExportDeliveryMode DeliveryMode { get; set; } = ExportDeliveryMode.BundledFiles;
     public bool RawPackCreateZip { get; set; } = true;
+    public bool IncludeProfileTagInFilename { get; set; }
+    public bool SkipExecutableScripts { get; set; }
+    public bool WriteManifestFile { get; set; }
+    public string? RawPackNote { get; set; }
+    public bool SingleUserMessageTaskStyle { get; set; }
+    public bool AskToQuoteFirst { get; set; }
+    public string? TaskAnchorPrefix { get; set; }
 
     public OutputFormat OutputFormat { get; set; } = OutputFormat.PlainText;
     public bool LeanMarkdownHeaders { get; set; }
@@ -134,3 +142,9 @@ public sealed record OverheadReport(
     long WrapperTokens,
     long TotalTokens,
     double OverheadPercent);
+
+public sealed record EffectiveSettingRow(
+    string Category,
+    string Field,
+    string Value,
+    string Source);

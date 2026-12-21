@@ -17,6 +17,7 @@ public sealed class CliArguments
     public int? MaxLinesOverride { get; set; }
     public int? MaxTokensOverride { get; set; }
     public int? MaxCharsOverride { get; set; }
+    public LimitEnforcementMode? LimitEnforcementOverride { get; set; }
     public bool Silent { get; set; }
 
     public string? ResolveTaskText()
@@ -64,6 +65,13 @@ public sealed class CliArguments
             else if (arg.Equals("--max-chars", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length &&
                      int.TryParse(args[++i], out int mc) && mc >= 200)
                 parsed.MaxCharsOverride = mc;
+            else if (arg.Equals("--limit-enforcement", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                var val = args[++i].Trim();
+                if (val.Equals("strict", StringComparison.OrdinalIgnoreCase)) parsed.LimitEnforcementOverride = LimitEnforcementMode.Strict;
+                else if (val.Equals("soft", StringComparison.OrdinalIgnoreCase) || val.Equals("softwarningsonly", StringComparison.OrdinalIgnoreCase))
+                    parsed.LimitEnforcementOverride = LimitEnforcementMode.SoftWarningsOnly;
+            }
             else if (!arg.StartsWith("--", StringComparison.Ordinal))
             {
                 var p = arg.Trim().Trim('"');
@@ -130,8 +138,15 @@ public static class CliRunner
         {
             fs.TargetProfileId = profile.Id;
             fs.ReadingMode = profile.ReadingMode;
+            fs.LimitEnforcement = profile.LimitEnforcement;
             fs.DeliveryMode = profile.DeliveryMode;
             fs.RawPackCreateZip = profile.RawPackCreateZip;
+            fs.IncludeProfileTagInFilename = profile.IncludeProfileTagInFilename;
+            fs.SkipExecutableScripts = profile.SkipExecutableScripts;
+            fs.WriteManifestFile = profile.WriteManifestFile;
+            fs.SingleUserMessageTaskStyle = profile.SingleUserMessageTaskStyle;
+            fs.ClaudeAskToQuoteFirst = profile.AskToQuoteFirst;
+            fs.TaskAnchorPrefix = profile.TaskAnchorPrefix ?? string.Empty;
             fs.LeanMarkdownHeaders = profile.LeanMarkdownHeaders;
             fs.OutputFormat = profile.OutputFormat;
             fs.XmlSchema = profile.XmlSchema;
@@ -149,6 +164,8 @@ public static class CliRunner
             fs.MaxCharsPerOutputFile = profile.MaxCharsPerOutputFile;
             fs.MaxSizeMbPerOutputFile = profile.MaxSizeMbPerOutputFile;
             fs.MaxFilesPerChat = profile.MaxFilesPerChat;
+            fs.MaxTotalKbPerChat = profile.MaxTotalKbPerChat;
+            fs.MaxTotalTokensPerChat = profile.MaxTotalTokensPerChat;
             fs.MaxTokensPerFile = profile.MaxTokensPerOutputFile ?? 128_000;
             fs.SafetyMarginPercent = profile.SafetyMarginPercent;
             fs.KeepFoldersTogether = profile.KeepFoldersTogether;
@@ -158,6 +175,8 @@ public static class CliRunner
         }
 
         // 3. Explicit CLI flag overrides win over the profile
+        // Rule A: Any manually supplied per-file limit on CLI is ALWAYS strictly enforced unless --limit-enforcement soft is explicitly passed!
+        bool cliSetAnyLimit = cli.MaxLinesOverride.HasValue || cli.MaxTokensOverride.HasValue || cli.MaxCharsOverride.HasValue;
         if (cli.Paths.Count > 0) fs.SourcePaths = [.. cli.Paths];
         if (!string.IsNullOrWhiteSpace(cli.OutputPath)) fs.OutputDirectory = cli.OutputPath;
         if (cli.FormatOverride.HasValue) fs.OutputFormat = cli.FormatOverride.Value;
@@ -168,6 +187,8 @@ public static class CliRunner
             fs.MaxTokensPerFile = cli.MaxTokensOverride.Value;
         }
         if (cli.MaxCharsOverride.HasValue) fs.MaxCharsPerOutputFile = cli.MaxCharsOverride.Value;
+        if (cli.LimitEnforcementOverride.HasValue) fs.LimitEnforcement = cli.LimitEnforcementOverride.Value;
+        else if (cliSetAnyLimit) fs.LimitEnforcement = LimitEnforcementMode.Strict;
 
         var task = cli.ResolveTaskText();
         if (!string.IsNullOrWhiteSpace(task)) fs.TaskInstructions = task;
@@ -204,9 +225,17 @@ public static class CliRunner
             DeduplicateByHash = fs.DeduplicateByHash,
             SkipMinifiedOrGenerated = fs.SkipMinifiedOrGenerated,
             ProfileId = fs.TargetProfileId,
+            ActiveProfile = profile,
             ReadingMode = fs.ReadingMode,
+            LimitEnforcement = fs.LimitEnforcement,
             DeliveryMode = fs.DeliveryMode,
             RawPackCreateZip = fs.RawPackCreateZip,
+            IncludeProfileTagInFilename = fs.IncludeProfileTagInFilename,
+            SkipExecutableScripts = fs.SkipExecutableScripts,
+            WriteManifestFile = fs.WriteManifestFile,
+            RawPackNote = profile?.RawPackNote,
+            SingleUserMessageTaskStyle = fs.SingleUserMessageTaskStyle,
+            TaskAnchorPrefix = fs.TaskAnchorPrefix,
             LeanMarkdownHeaders = fs.LeanMarkdownHeaders,
             TreePlacement = fs.TreePlacement,
             TreeInOutput = fs.TreeInOutput,

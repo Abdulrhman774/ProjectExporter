@@ -16,7 +16,7 @@ public enum ThemeMode
 public sealed class Preset
 {
     public string Name { get; set; } = string.Empty;
-    public string TargetProfileId { get; set; } = "custom";
+    public string TargetProfileId { get; set; } = "none";
     public List<string> ManualOverrides { get; set; } = [];
     public List<string> SourcePaths { get; set; } = [];
     public List<string> Extensions { get; set; } = [];
@@ -38,7 +38,13 @@ public sealed class Preset
     public int MaxTokensPerFile { get; set; } = 128_000;
     public int SafetyMarginPercent { get; set; } = 20;
     public bool KeepFoldersTogether { get; set; }
-    public bool IncludeFileOfMHeader { get; set; } = true;
+    public bool IncludeFileOfMHeader { get; set; }
+    public LimitEnforcementMode LimitEnforcement { get; set; } = LimitEnforcementMode.Strict;
+    public bool IncludeProfileTagInFilename { get; set; }
+    public bool SkipExecutableScripts { get; set; }
+    public bool WriteManifestFile { get; set; }
+    public bool SingleUserMessageTaskStyle { get; set; }
+    public string TaskAnchorPrefix { get; set; } = string.Empty;
     public string OutputPrefix { get; set; } = Defaults.DefaultOutputPrefix;
     public OutputFormat OutputFormat { get; set; } = OutputFormat.PlainText;
     public XmlSchemaKind XmlSchema { get; set; } = XmlSchemaKind.SimpleFileTags;
@@ -52,7 +58,7 @@ public sealed class Preset
 
 public sealed class ExportFilesSettings
 {
-    public string TargetProfileId { get; set; } = "custom";
+    public string TargetProfileId { get; set; } = "none";
     public List<string> ManualOverrides { get; set; } = [];
     public List<string> SourcePaths { get; set; } = [];
     public List<string> Extensions { get; set; } = [".cs", ".ts", ".html", ".scss", ".json"];
@@ -76,7 +82,13 @@ public sealed class ExportFilesSettings
     public int MaxTokensPerFile { get; set; } = 128_000;
     public int SafetyMarginPercent { get; set; } = 20;
     public bool KeepFoldersTogether { get; set; }
-    public bool IncludeFileOfMHeader { get; set; } = true;
+    public bool IncludeFileOfMHeader { get; set; }
+    public LimitEnforcementMode LimitEnforcement { get; set; } = LimitEnforcementMode.Strict;
+    public bool IncludeProfileTagInFilename { get; set; }
+    public bool SkipExecutableScripts { get; set; }
+    public bool WriteManifestFile { get; set; }
+    public bool SingleUserMessageTaskStyle { get; set; }
+    public string TaskAnchorPrefix { get; set; } = string.Empty;
 
     public string OutputPrefix { get; set; } = Defaults.DefaultOutputPrefix;
     public string OutputDirectory { get; set; } = Defaults.GetDefaultExportFilesDirectory();
@@ -90,7 +102,7 @@ public sealed class ExportFilesSettings
     public bool LeanMarkdownHeaders { get; set; }
     public XmlSchemaKind XmlSchema { get; set; } = XmlSchemaKind.SimpleFileTags;
     public StructureTreePlacement TreePlacement { get; set; } = StructureTreePlacement.None;
-    public TreeInOutputMode TreeInOutput { get; set; } = TreeInOutputMode.Full;
+    public TreeInOutputMode TreeInOutput { get; set; } = TreeInOutputMode.None;
     public InstructionPlacement InstructionPlacement { get; set; } = InstructionPlacement.End;
     public bool IncludeEndMarker { get; set; }
     public bool IncludeTruncationCheckText { get; set; }
@@ -153,7 +165,7 @@ public sealed class ExportStructureSettings
 
 public sealed class AppSettings
 {
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
 
     public int SettingsVersion { get; set; } = CurrentVersion;
     public ThemeMode Theme { get; set; } = ThemeMode.System;

@@ -14,7 +14,7 @@ public partial class AboutWindow : Window
         var asm = Assembly.GetExecutingAssembly();
         var infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         var cleanVer = !string.IsNullOrWhiteSpace(infoVer) ? infoVer.Split('+')[0] : asm.GetName().Version?.ToString(3) ?? "1.0.0";
-        VersionText.Text = $"Version {cleanVer}  •  {Defaults.PublisherName}  •  .NET 8 WPF";
+        VersionText.Text = $"Version {cleanVer}  •  {Defaults.PublisherName}  •  .NET 10 WPF";
         RepoLinkText.Text = Defaults.RepositoryUrl;
         SourceInitialized += (_, _) => ThemeService.ApplyWindowTitleBarTheme(this);
     }

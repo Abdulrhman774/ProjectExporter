@@ -1,0 +1,10 @@
+# Local forbidden terms for scripts/privacy-check.ps1
+# Copy this file to ".privacy-terms.local" (which is gitignored) and add your own machine-specific
+# or private terms — one literal string per line. Lines starting with '#' are comments.
+#
+# Examples (replace with your own values in .privacy-terms.local):
+# C:\Users\YourWindowsUser
+# YOUR-PC-NAME
+# D:\MyPrivateFolder
+# PrivateClientProjectName
+# personal.email@example.com

@@ -80,16 +80,16 @@ public sealed class TargetProfileService
                 return defaults;
             }
 
-            if (!seenIds.Contains("custom"))
+            if (!seenIds.Contains("none") && !seenIds.Contains("custom"))
             {
-                valid.Add(defaults.First(d => d.IsCustom));
+                valid.Insert(0, defaults.First(d => d.IsCustom));
                 anyMigrated = true;
             }
 
             if (anyMigrated)
             {
                 SaveProfiles(valid);
-                log?.Invoke(LogLevel.Info, "Migrated unverified built-in profiles to schema v2 (preserved verified & custom profiles).");
+                log?.Invoke(LogLevel.Info, "Migrated profiles.json to schema v4 (preserved verified, calibrated & custom profiles).");
             }
 
             return valid;
@@ -136,14 +136,33 @@ public sealed class TargetProfileService
 
         if (p.SchemaVersion < TargetProfile.CurrentProfileSchemaVersion)
         {
-            // Only replace defaults on UNVERIFIED, UNCALIBRATED, non-custom built-in profiles
-            if (!p.IsCustom && !p.IsUserCreated && !p.LimitsVerified && p.MeasuredLimits is null &&
+            // Map legacy "custom" profile entry to "none" ("None / Manual")
+            if (p.IsCustom && p.Id.Equals("custom", StringComparison.OrdinalIgnoreCase))
+            {
+                p.Id = "none";
+                p.Name = "None / Manual";
+                p.Description = "No profile preset active — neutral factory defaults with full manual control.";
+                p.TreeInOutput = TreeInOutputMode.None;
+                p.IncludeFileOfMHeader = false;
+                p.IncludeProfileTagInFilename = false;
+                p.LimitEnforcement = LimitEnforcementMode.Strict;
+            }
+            // Only replace full defaults on UNVERIFIED, UNCALIBRATED, non-custom built-in profiles
+            else if (!p.IsCustom && !p.IsUserCreated && !p.LimitsVerified && p.MeasuredLimits is null &&
                 builtInDefaults is not null && builtInDefaults.TryGetValue(p.Id, out var fresh))
             {
                 p.Description = fresh.Description;
                 p.ReadingMode = fresh.ReadingMode;
+                p.LimitEnforcement = fresh.LimitEnforcement;
                 p.DeliveryMode = fresh.DeliveryMode;
                 p.RawPackCreateZip = fresh.RawPackCreateZip;
+                p.IncludeProfileTagInFilename = fresh.IncludeProfileTagInFilename;
+                p.SkipExecutableScripts = fresh.SkipExecutableScripts;
+                p.WriteManifestFile = fresh.WriteManifestFile;
+                p.RawPackNote = fresh.RawPackNote;
+                p.SingleUserMessageTaskStyle = fresh.SingleUserMessageTaskStyle;
+                p.AskToQuoteFirst = fresh.AskToQuoteFirst;
+                p.TaskAnchorPrefix = fresh.TaskAnchorPrefix;
                 p.OutputFormat = fresh.OutputFormat;
                 p.LeanMarkdownHeaders = fresh.LeanMarkdownHeaders;
                 p.XmlSchema = fresh.XmlSchema;
@@ -163,6 +182,26 @@ public sealed class TargetProfileService
                 p.IncludeTruncationCheckText = fresh.IncludeTruncationCheckText;
                 p.SplitStrategy = fresh.SplitStrategy;
                 p.Notes = new Dictionary<string, string>(fresh.Notes, StringComparer.OrdinalIgnoreCase);
+            }
+            else if (p.SchemaVersion < 4 && !p.IsCustom)
+            {
+                // Populate ONLY brand-new v4 explicit fields on verified/calibrated/user-created profiles without touching user-saved values!
+                p.LimitEnforcement = p.ReadingMode == ProfileReadingMode.InlineContext
+                    ? LimitEnforcementMode.Strict
+                    : LimitEnforcementMode.SoftWarningsOnly;
+                p.IncludeProfileTagInFilename = true;
+                if (p.NoSystemPromptHint) p.SingleUserMessageTaskStyle = true;
+                if (p.Id.Equals("gemini", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (p.XmlSchema == XmlSchemaKind.SimpleFileTags) p.XmlSchema = XmlSchemaKind.GeminiPromptContext;
+                    p.TaskAnchorPrefix ??= "Based on the information above,";
+                }
+                else if (p.Id.Equals("manus", StringComparison.OrdinalIgnoreCase))
+                {
+                    p.SkipExecutableScripts = true;
+                    p.WriteManifestFile = true;
+                    p.RawPackNote ??= "Manus in-app viewer displays only the first ~1,500 lines (display only; full file is readable by code). Uploads expire after 48 hours.";
+                }
             }
 
             p.SchemaVersion = TargetProfile.CurrentProfileSchemaVersion;
@@ -304,7 +343,10 @@ public sealed class TargetProfileService
             Description = "Inline-context chat app (truncated ~50 KB in real tests). Lean Markdown, 40 KB / 1,200 lines / 12k tok defaults — rough, measured 2026-12-20, calibrate.",
             LimitsVerified = false,
             ReadingMode = ProfileReadingMode.InlineContext,
+            LimitEnforcement = LimitEnforcementMode.Strict,
             DeliveryMode = ExportDeliveryMode.BundledFiles,
+            IncludeProfileTagInFilename = true,
+            SingleUserMessageTaskStyle = true,
             OutputFormat = OutputFormat.Markdown,
             LeanMarkdownHeaders = true,
             StructureTreePlacement = StructureTreePlacement.FirstFile,
@@ -346,9 +388,12 @@ public sealed class TargetProfileService
             Description = "Inline-context app (cut mid-file ~8,814 lines / ~90k tok in real test). Single structure, 60k tok / 5,000 lines / 250 KB — rough, measured 2026-12-20, calibrate.",
             LimitsVerified = false,
             ReadingMode = ProfileReadingMode.InlineContext,
+            LimitEnforcement = LimitEnforcementMode.Strict,
             DeliveryMode = ExportDeliveryMode.BundledFiles,
+            IncludeProfileTagInFilename = true,
+            TaskAnchorPrefix = "Based on the information above,",
             OutputFormat = OutputFormat.Xml,
-            XmlSchema = XmlSchemaKind.SimpleFileTags,
+            XmlSchema = XmlSchemaKind.GeminiPromptContext,
             StructureTreePlacement = StructureTreePlacement.FirstFile,
             TreeInOutput = TreeInOutputMode.DirectoriesOnlyWithCounts,
             InstructionPlacement = InstructionPlacement.End,
@@ -387,8 +432,10 @@ public sealed class TargetProfileService
             Description = "Sandbox-tool app (reads files with code, no truncation). Default: Raw Pack ZIP preserving original folder structure — rough, measured 2026-12-20, calibrate.",
             LimitsVerified = false,
             ReadingMode = ProfileReadingMode.SandboxTool,
+            LimitEnforcement = LimitEnforcementMode.SoftWarningsOnly,
             DeliveryMode = ExportDeliveryMode.RawPack,
             RawPackCreateZip = true,
+            IncludeProfileTagInFilename = true,
             OutputFormat = OutputFormat.MarkdownXmlHybrid,
             XmlSchema = XmlSchemaKind.SimpleFileTags,
             StructureTreePlacement = StructureTreePlacement.FirstFile,
@@ -430,12 +477,17 @@ public sealed class TargetProfileService
             Description = "Sandbox-tool agent. Default: Raw Pack + MANIFEST.md + TASK.md (viewer displays ~1,500 lines, file is fully readable by code) — rough, measured 2026-12-20, calibrate.",
             LimitsVerified = false,
             ReadingMode = ProfileReadingMode.SandboxTool,
+            LimitEnforcement = LimitEnforcementMode.SoftWarningsOnly,
             DeliveryMode = ExportDeliveryMode.RawPack,
             RawPackCreateZip = true,
+            IncludeProfileTagInFilename = true,
+            SkipExecutableScripts = true,
+            WriteManifestFile = true,
+            RawPackNote = "Manus in-app viewer displays only the first ~1,500 lines (display only; full file is readable by code). Uploads expire after 48 hours.",
             OutputFormat = OutputFormat.Markdown,
             XmlSchema = XmlSchemaKind.SimpleFileTags,
             StructureTreePlacement = StructureTreePlacement.SeparateFile,
-            TreeInOutput = TreeInOutputMode.SeparateTreeFile,
+            TreeInOutput = TreeInOutputMode.SeparateManifestFile,
             InstructionPlacement = InstructionPlacement.SeparateFile,
             DefaultSortOrder = FileSortOrder.ByPath,
             UseRelativePaths = true,
@@ -469,8 +521,10 @@ public sealed class TargetProfileService
             Description = "Sandbox-tool chat app (observed OK at 861 KB with no truncation). Anthropic <documents> XML default, Raw Pack available — rough, measured 2026-12-20, calibrate.",
             LimitsVerified = false,
             ReadingMode = ProfileReadingMode.SandboxTool,
+            LimitEnforcement = LimitEnforcementMode.SoftWarningsOnly,
             DeliveryMode = ExportDeliveryMode.BundledFiles,
             RawPackCreateZip = true,
+            IncludeProfileTagInFilename = true,
             OutputFormat = OutputFormat.Xml,
             XmlSchema = XmlSchemaKind.ClaudeDocuments,
             StructureTreePlacement = StructureTreePlacement.FirstFile,
@@ -510,7 +564,9 @@ public sealed class TargetProfileService
             Description = "Conservative inline-context baseline: 60 KB / 1,500 lines per file, importance ordering, end markers — rough, measured 2026-12-20, calibrate.",
             LimitsVerified = false,
             ReadingMode = ProfileReadingMode.InlineContext,
+            LimitEnforcement = LimitEnforcementMode.Strict,
             DeliveryMode = ExportDeliveryMode.BundledFiles,
+            IncludeProfileTagInFilename = true,
             OutputFormat = OutputFormat.Xml,
             XmlSchema = XmlSchemaKind.SimpleFileTags,
             StructureTreePlacement = StructureTreePlacement.FirstFile,
@@ -539,27 +595,37 @@ public sealed class TargetProfileService
         new TargetProfile
         {
             SchemaVersion = TargetProfile.CurrentProfileSchemaVersion,
-            Id = "custom",
-            Name = "Custom / Manual",
-            Description = "No automatic profile overrides — full manual control over every export option and limit.",
+            Id = "none",
+            Name = "None / Manual",
+            Description = "No profile preset active — neutral factory defaults with full manual control.",
             IsCustom = true,
             LimitsVerified = true,
             ReadingMode = ProfileReadingMode.InlineContext,
+            LimitEnforcement = LimitEnforcementMode.Strict,
             DeliveryMode = ExportDeliveryMode.BundledFiles,
+            IncludeProfileTagInFilename = false,
+            SkipExecutableScripts = false,
+            WriteManifestFile = false,
+            SingleUserMessageTaskStyle = false,
+            AskToQuoteFirst = false,
+            TaskAnchorPrefix = null,
             OutputFormat = OutputFormat.PlainText,
             XmlSchema = XmlSchemaKind.SimpleFileTags,
-            StructureTreePlacement = StructureTreePlacement.FirstFile,
-            TreeInOutput = TreeInOutputMode.Full,
+            StructureTreePlacement = StructureTreePlacement.None,
+            TreeInOutput = TreeInOutputMode.None,
             InstructionPlacement = InstructionPlacement.End,
+            DefaultSortOrder = FileSortOrder.ByPath,
             UseRelativePaths = false,
             PerFileMetadata = new TargetProfileMetadata { IncludeTokens = false, IncludeLines = false },
             SafetyMarginPercent = 20,
-            IncludeFileOfMHeader = true,
+            IncludeFileOfMHeader = false,
+            IncludeEndMarker = false,
+            IncludeTruncationCheckText = false,
             SplitStrategy = SplitMode.ByFileCount,
             TaskTemplates = ["Review this codebase.", "Find bugs.", "Explain architecture."],
             Notes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                ["general"] = "Custom mode leaves all settings under your direct manual control."
+                ["general"] = "No profile preset is applied; every setting uses neutral factory defaults unless you change it."
             }
         }
     ];

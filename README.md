@@ -13,9 +13,9 @@
 ## Download / التحميل
 
 Download the latest Windows installer or portable ZIP from **GitHub Releases**:
-- **[Releases (Project Exporter v1.0.0)](https://github.com/Abdulrhman774/ProjectExporter/releases)** *(placeholder URL until published)*
-  - `ProjectExporter-Setup-1.0.0.exe` — Windows 10/11 installer (English & Arabic, per-user or all-users)
-  - `ProjectExporter-1.0.0-portable.zip` — Self-contained portable ZIP (no install required)
+- **[Releases (Project Exporter)](https://github.com/Abdulrhman774/ProjectExporter/releases)**
+  - `ProjectExporter-Setup-*.exe` — Windows 10 (1809+) / Windows 11 (`win-x64`) installer (per-user or all-users)
+  - `ProjectExporter-*-portable.zip` — Self-contained .NET 10 portable ZIP (no install or runtime required)
   - `SHA256SUMS.txt` — SHA-256 verification checksums
 
 > **Note**: The `1.0.0` installer is unsigned, so Windows SmartScreen may prompt (*More info → Run anyway*). Verify `SHA256SUMS.txt` first.
@@ -26,7 +26,7 @@ Download the latest Windows installer or portable ZIP from **GitHub Releases**:
 
 1. Launch **Project Exporter** and drag-and-drop your project folder into **Source Paths**.
 2. Pick an extension preset (e.g., `★ ASP.NET + Angular (Full Stack)`). `.gitignore` and build-folder exclusions are ON by default.
-3. Choose a **Target Model Profile** (DeepSeek, Gemini, ChatGPT, Manus, Claude, Generic, or your own custom model).
+3. Optionally choose a **Target Model Profile** preset (default: **None / Manual** with neutral defaults — or DeepSeek, Gemini, ChatGPT, Manus, Claude, Generic, or your own custom model).
 4. Press `Ctrl+P` (**Scan & Preview**) to inspect files, estimated tokens, and secret warnings.
 5. Press `Ctrl+R` (**Run**) to export, then click **Open output folder** or **Copy file(s) as attachment**.
 

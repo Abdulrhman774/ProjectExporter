@@ -8,6 +8,9 @@ This guide walks through publishing **Project Exporter** (published by **ByteCor
 
 ## 1. Prerequisites (Windows PowerShell)
 
+### Privacy Guard Setup (Recommended)
+Copy `.privacy-terms.local.example` to `.privacy-terms.local` (ignored by Git) and add any local usernames, machine names, or private project names you never want leaked. `publish-to-github.ps1` and `build-installer.bat` automatically run `.\scripts\privacy-check.ps1` and abort if any match is found across the working tree, Git history, or release binaries.
+
 Install Git and the GitHub CLI if not already installed:
 
 ```powershell

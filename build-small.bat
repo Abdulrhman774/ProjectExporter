@@ -3,7 +3,7 @@ setlocal
 
 echo ============================================================
 echo   Building ProjectExporter (win-x64, framework-dependent, small)
-echo   Note: Requires .NET 8 Desktop Runtime installed on Windows.
+echo   Note: Requires .NET 10 Desktop Runtime installed on Windows.
 echo ============================================================
 echo.
 
@@ -25,7 +25,7 @@ if %ERRORLEVEL% NEQ 0 (
 echo.
 echo ============================================================
 echo   BUILD SUCCEEDED!
-echo   Small single-file executable (requires .NET 8 Desktop Runtime):
+echo   Small single-file executable (requires .NET 10 Desktop Runtime):
 echo     %~dp0publish-small\ProjectExporter.exe
 echo ============================================================
 echo.

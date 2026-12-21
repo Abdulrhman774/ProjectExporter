@@ -29,7 +29,14 @@ public enum OutputFormat
 public enum XmlSchemaKind
 {
     SimpleFileTags,
-    ClaudeDocuments
+    ClaudeDocuments,
+    GeminiPromptContext
+}
+
+public enum LimitEnforcementMode
+{
+    Strict,
+    SoftWarningsOnly
 }
 
 public enum StructureTreePlacement
@@ -87,6 +94,7 @@ public enum TreeInOutputMode
     Full,
     DirectoriesOnlyWithCounts,
     SeparateTreeFile,
+    SeparateManifestFile,
     None
 }
 

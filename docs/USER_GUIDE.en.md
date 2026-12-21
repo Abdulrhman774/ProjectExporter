@@ -1,6 +1,6 @@
 # Project Exporter — User Guide (English)
 
-**Version**: `1.0.0` · **Publisher**: ByteCore · **Platform**: Windows 10/11 (`win-x64`) · **Repository**: [Abdulrhman774/ProjectExporter](https://github.com/Abdulrhman774/ProjectExporter)
+**Version**: `1.0.1` · **Publisher**: ByteCore · **Platform**: Windows 10 (1809+) / Windows 11 (`win-x64`) · **Repository**: [Abdulrhman774/ProjectExporter](https://github.com/Abdulrhman774/ProjectExporter)
 
 ---
 
@@ -25,7 +25,7 @@ When you paste or upload a software project to an AI chat app (Claude, ChatGPT, 
 - **Portable ZIP (`ProjectExporter-1.0.0-portable.zip`)**:
   - Extract anywhere and double-click `ProjectExporter.exe`. No installation required; requires no separate .NET runtime (self-contained `win-x64`).
 - **Small EXE (`publish-small\ProjectExporter.exe`)**:
-  - Under 1 MB, but requires the **.NET 8 Desktop Runtime** installed on Windows.
+  - Under 1 MB, but requires the **.NET 10 Desktop Runtime** installed on Windows 10 (1809+) or Windows 11.
 
 > **Windows SmartScreen Note**: Because the `1.0.0` release is currently unsigned, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** after verifying the file's SHA-256 hash against `SHA256SUMS.txt` from the GitHub Release.
 
@@ -157,7 +157,8 @@ Flags:
 - `--preset "<name>"` — load saved preset
 - `--task "<text>"` / `--task-file "<path>"` — set Task / Instructions
 - `--format PlainText|Markdown|MarkdownXmlHybrid|Xml|Json` — override format
-- `--max-lines <N>` / `--max-tokens <N>` / `--max-chars <N>` — override limits
+- `--max-lines <N>` / `--max-tokens <N>` / `--max-chars <N>` — override limits (automatically enforced strictly unless `--limit-enforcement soft` is passed)
+- `--limit-enforcement strict|soft` — explicitly choose strict splitting vs. soft warnings only
 - `--output "<path>"` — override output folder or structure file
 - `--data-dir "<path>"` — use a custom data directory instead of `%APPDATA%\ProjectExporter`
 - `--run` + `--silent` — headless CLI export (no window, writes log, exits `0` or `1`)
@@ -183,7 +184,7 @@ Flags:
 ## 11. Troubleshooting, FAQ & Known Limitations
 
 - **"The model only read part of my files"**: Enable `END OF EXPORT` markers and `Truncation check sentence`, then use **Calibrate...** (or **App Banner %**) to measure the true limit and apply `measured × 0.8`.
-- **"Why is the standalone EXE ~68 MB?"**: It bundles the entire .NET 8 Windows Desktop Runtime so it runs with zero prerequisites. If you already have .NET 8 Desktop Runtime installed, use the `< 1 MB` small build (`build-small.bat`).
+- **"Why is the standalone EXE ~68 MB?"**: It bundles the entire .NET 10 Windows Desktop Runtime so it runs with zero prerequisites on Windows 10 (1809+) and Windows 11. If you already have .NET 10 Desktop Runtime installed, use the `< 1 MB` small build (`build-small.bat`).
 - **"Windows SmartScreen warned me"**: The release is currently unsigned. Verify `SHA256SUMS.txt` and click *More info → Run anyway*.
 - **"My settings or profiles.json broke"**: Corrupt `profiles.json` files are automatically backed up to `profiles.json.bak` and safely replaced with built-in defaults.
 - **"Git features say Git not found"**: Install Git for Windows (`winget install Git.Git`) and ensure `git.exe` is in `PATH`. All non-Git features work normally without Git.
@@ -207,12 +208,13 @@ Flags:
 
 ## For Developers
 
-- **Tech Stack**: C# / .NET 8 WPF (`net8.0-windows`), MVVM-light, **zero external NuGet packages**.
+- **Tech Stack**: C# / .NET 10 WPF (`net10.0-windows`, Windows 10 1809+ / Windows 11), MVVM-light, **zero external NuGet packages**.
 - **Project Structure**:
   - `Models/` — pure-C# options, settings, scan, and profile records.
   - `Services/` — pure-C# exporters (`FileExporterService`, `StructureExporterService`, `ExportAllService`), `TargetProfileService`, `CalibrationService`, `ProfileAnalyzerService`, `GitIgnoreMatcher`, `GlobMatcher`, `SecretDetector`, `CodeOutlineExtractor`, `SettingsService`, `CliRunner`.
   - `ViewModels/` & `Views/` — WPF UI layer, themes (`Themes/`), custom chip controls (`Controls/`).
-  - `installer/` — Inno Setup 6 script (`ProjectExporter.iss`) and Burgundy wizard images.
+  - `tests/ProjectExporter.SelfTests/` — in-repo self-test harness (`dotnet run --project tests/ProjectExporter.SelfTests`).
+  - `installer/` — Inno Setup 6 script (`ProjectExporter.iss`, `MinVersion=10.0.17763`) and Burgundy wizard images.
 - **Version Single Source of Truth**: Bump `<Version>` in `ProjectExporter.csproj` — MSBuild, the EXE file properties, the About window, `build-installer.bat`, and `publish-to-github.ps1` all read it automatically.
 - **Build Commands**:
   - `dotnet build ProjectExporter.csproj -c Release` (must pass with 0 warnings)

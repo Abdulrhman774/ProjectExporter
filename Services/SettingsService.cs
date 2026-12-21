@@ -120,8 +120,38 @@ public sealed class SettingsService
             if (s.ExportStructure.GitLastNCommits < 1) s.ExportStructure.GitLastNCommits = 5;
         }
 
-        if (s.SettingsVersion < 6)
+        if (s.SettingsVersion < 7)
         {
+            // Keep existing user's active profile on upgrade; map legacy "custom" -> "none" ("None / Manual")
+            if (string.IsNullOrWhiteSpace(s.ExportFiles.TargetProfileId) ||
+                s.ExportFiles.TargetProfileId.Equals("custom", StringComparison.OrdinalIgnoreCase))
+            {
+                s.ExportFiles.TargetProfileId = "none";
+            }
+
+            // Merge legacy TreePlacement + TreeInOutput into single TreeInOutput setting
+            if (s.ExportFiles.TreePlacement == StructureTreePlacement.None &&
+                s.ExportFiles.TreeInOutput == TreeInOutputMode.Full)
+            {
+                s.ExportFiles.TreeInOutput = TreeInOutputMode.None;
+            }
+            else if (s.ExportFiles.TreePlacement == StructureTreePlacement.SeparateFile &&
+                     s.ExportFiles.TreeInOutput == TreeInOutputMode.Full)
+            {
+                s.ExportFiles.TreeInOutput = TreeInOutputMode.SeparateTreeFile;
+            }
+
+            // Preserve previous implicit limit enforcement unless user manually overrode a limit
+            bool hasManualLimitOverride = s.ExportFiles.ManualOverrides.Any(k =>
+                k.Equals("maxLinesPerOutputFile", StringComparison.OrdinalIgnoreCase) ||
+                k.Equals("maxTokensPerOutputFile", StringComparison.OrdinalIgnoreCase) ||
+                k.Equals("maxCharsPerOutputFile", StringComparison.OrdinalIgnoreCase) ||
+                k.Equals("maxSizeMbPerOutputFile", StringComparison.OrdinalIgnoreCase));
+
+            s.ExportFiles.LimitEnforcement = !hasManualLimitOverride && s.ExportFiles.ReadingMode != ProfileReadingMode.InlineContext
+                ? LimitEnforcementMode.SoftWarningsOnly
+                : LimitEnforcementMode.Strict;
+
             s.SettingsVersion = AppSettings.CurrentVersion;
         }
     }

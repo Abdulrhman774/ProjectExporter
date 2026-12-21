@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
 using ProjectExporter.Models;
+using ThemeMode = ProjectExporter.Models.ThemeMode;
 
 namespace ProjectExporter.Services;
 
@@ -12,6 +13,7 @@ public sealed record AccentPreset(string Name, string? HexColor);
 
 public static class ThemeService
 {
+    private const int DwmwaUseImmersiveDarkModeBefore20H1 = 19;
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaWindowCornerPreference = 33;
     private const int DwmwcpRound = 2;
@@ -200,11 +202,22 @@ public static class ThemeService
             var hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return;
 
-            int darkValue = (isDarkOverride ?? IsDarkThemeActive) ? 1 : 0;
-            _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref darkValue, sizeof(int));
+            // Dark title bar: attribute 20 on Windows 10 20H1+ (build 18985+), attribute 19 on Windows 10 1809–1909 (build 17763+)
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
+            {
+                int darkAttr = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 18985)
+                    ? DwmwaUseImmersiveDarkMode
+                    : DwmwaUseImmersiveDarkModeBefore20H1;
+                int darkValue = (isDarkOverride ?? IsDarkThemeActive) ? 1 : 0;
+                _ = DwmSetWindowAttribute(hwnd, darkAttr, ref darkValue, sizeof(int));
+            }
 
-            int cornerPref = DwmwcpRound;
-            _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref cornerPref, sizeof(int));
+            // Rounded window corners: Windows 11+ (build 22000+) only — safely skipped on Windows 10
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            {
+                int cornerPref = DwmwcpRound;
+                _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref cornerPref, sizeof(int));
+            }
         }
         catch { }
     }

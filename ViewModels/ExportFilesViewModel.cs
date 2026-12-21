@@ -36,9 +36,10 @@ public sealed class ExportFilesViewModel : ObservableObject
     public IReadOnlyList<SplitMode> SplitModes { get; } = [SplitMode.ByFileCount, SplitMode.ByMaxTokens, SplitMode.ByMaxSizeMb, SplitMode.ByFolder];
     public IReadOnlyList<OutputFormat> OutputFormats { get; } = [OutputFormat.PlainText, OutputFormat.Markdown, OutputFormat.MarkdownXmlHybrid, OutputFormat.Xml, OutputFormat.Json];
     public IReadOnlyList<ProfileReadingMode> ReadingModes { get; } = [ProfileReadingMode.InlineContext, ProfileReadingMode.SandboxTool, ProfileReadingMode.IdeAgent];
+    public IReadOnlyList<LimitEnforcementMode> LimitEnforcementModes { get; } = [LimitEnforcementMode.Strict, LimitEnforcementMode.SoftWarningsOnly];
     public IReadOnlyList<ExportDeliveryMode> DeliveryModes { get; } = [ExportDeliveryMode.BundledFiles, ExportDeliveryMode.RawPack];
-    public IReadOnlyList<TreeInOutputMode> TreeInOutputModes { get; } = [TreeInOutputMode.Full, TreeInOutputMode.DirectoriesOnlyWithCounts, TreeInOutputMode.SeparateTreeFile, TreeInOutputMode.None];
-    public IReadOnlyList<XmlSchemaKind> XmlSchemas { get; } = [XmlSchemaKind.SimpleFileTags, XmlSchemaKind.ClaudeDocuments];
+    public IReadOnlyList<TreeInOutputMode> TreeInOutputModes { get; } = [TreeInOutputMode.None, TreeInOutputMode.Full, TreeInOutputMode.DirectoriesOnlyWithCounts, TreeInOutputMode.SeparateTreeFile, TreeInOutputMode.SeparateManifestFile];
+    public IReadOnlyList<XmlSchemaKind> XmlSchemas { get; } = [XmlSchemaKind.SimpleFileTags, XmlSchemaKind.ClaudeDocuments, XmlSchemaKind.GeminiPromptContext];
     public IReadOnlyList<StructureTreePlacement> TreePlacements { get; } = [StructureTreePlacement.None, StructureTreePlacement.FirstFile, StructureTreePlacement.SeparateFile];
     public IReadOnlyList<InstructionPlacement> InstructionPlacements { get; } = [InstructionPlacement.End, InstructionPlacement.StartAndEnd, InstructionPlacement.StartAndEndShort, InstructionPlacement.SeparateFile];
     public IReadOnlyList<FileSortOrder> SortOrders { get; } = [FileSortOrder.ByPath, FileSortOrder.ByImportance, FileSortOrder.BySizeDescending, FileSortOrder.ByExtension];
@@ -194,6 +195,19 @@ public sealed class ExportFilesViewModel : ObservableObject
         }
     }
 
+    public bool IsLimitEnforcementManual => IsFieldManual("limitEnforcement");
+    public string LimitEnforcementBadge => GetFieldBadge("limitEnforcement");
+    public bool IsSortOrderManual => IsFieldManual("defaultSortOrder");
+    public string SortOrderBadge => GetFieldBadge("defaultSortOrder");
+    public bool IsXmlSchemaManual => IsFieldManual("xmlSchema");
+    public string XmlSchemaBadge => GetFieldBadge("xmlSchema");
+    public bool IsIncludeProfileTagManual => IsFieldManual("includeProfileTagInFilename");
+    public string IncludeProfileTagBadge => GetFieldBadge("includeProfileTagInFilename");
+    public bool IsSkipScriptsManual => IsFieldManual("skipExecutableScripts");
+    public string SkipScriptsBadge => GetFieldBadge("skipExecutableScripts");
+    public bool IsWriteManifestManual => IsFieldManual("writeManifestFile");
+    public string WriteManifestBadge => GetFieldBadge("writeManifestFile");
+
     public bool IsTreePlacementManual => IsFieldManual("structureTreePlacement");
     public string TreePlacementBadge => GetFieldBadge("structureTreePlacement");
     public string TreePlacementNote => SelectedTargetProfile?.GetNote("structureTreePlacement", "Where to include the project directory tree.") ?? "";
@@ -229,8 +243,10 @@ public sealed class ExportFilesViewModel : ObservableObject
         {
             TargetProfiles.Clear();
             foreach (var p in profiles) TargetProfiles.Add(p);
-            var targetId = selectId ?? _selectedTargetProfile?.Id ?? "custom";
+            var targetId = selectId ?? _selectedTargetProfile?.Id ?? "none";
+            if (targetId.Equals("custom", StringComparison.OrdinalIgnoreCase)) targetId = "none";
             _selectedTargetProfile = TargetProfiles.FirstOrDefault(p => p.Id.Equals(targetId, StringComparison.OrdinalIgnoreCase))
+                                     ?? TargetProfiles.FirstOrDefault(p => p.IsCustom)
                                      ?? TargetProfiles.LastOrDefault();
             RefreshTaskTemplates();
         }
@@ -256,8 +272,15 @@ public sealed class ExportFilesViewModel : ObservableObject
                 ProfileReadingModeNoteEdit = profile.GetNote("readingMode");
                 ProfileOutputFormatNoteEdit = profile.GetNote("outputFormat");
                 if (!_manualOverrides.Contains("readingMode")) ReadingMode = profile.ReadingMode;
+                if (!_manualOverrides.Contains("limitEnforcement")) LimitEnforcement = profile.LimitEnforcement;
                 if (!_manualOverrides.Contains("deliveryMode")) DeliveryMode = profile.DeliveryMode;
                 if (!_manualOverrides.Contains("rawPackCreateZip")) RawPackCreateZip = profile.RawPackCreateZip;
+                if (!_manualOverrides.Contains("includeProfileTagInFilename")) IncludeProfileTagInFilename = profile.IncludeProfileTagInFilename;
+                if (!_manualOverrides.Contains("skipExecutableScripts")) SkipExecutableScripts = profile.SkipExecutableScripts;
+                if (!_manualOverrides.Contains("writeManifestFile")) WriteManifestFile = profile.WriteManifestFile;
+                if (!_manualOverrides.Contains("singleUserMessageTaskStyle")) SingleUserMessageTaskStyle = profile.SingleUserMessageTaskStyle;
+                if (!_manualOverrides.Contains("askToQuoteFirst")) ClaudeAskToQuoteFirst = profile.AskToQuoteFirst;
+                if (!_manualOverrides.Contains("taskAnchorPrefix")) TaskAnchorPrefix = profile.TaskAnchorPrefix ?? string.Empty;
                 if (!_manualOverrides.Contains("outputFormat")) OutputFormat = profile.OutputFormat;
                 if (!_manualOverrides.Contains("leanMarkdownHeaders")) LeanMarkdownHeaders = profile.LeanMarkdownHeaders;
                 if (!_manualOverrides.Contains("xmlSchema")) XmlSchema = profile.XmlSchema;
@@ -349,6 +372,18 @@ public sealed class ExportFilesViewModel : ObservableObject
         OnPropertyChanged(nameof(CompactProfileSummary));
         OnPropertyChanged(nameof(IsReadingModeManual));
         OnPropertyChanged(nameof(ReadingModeBadge));
+        OnPropertyChanged(nameof(IsLimitEnforcementManual));
+        OnPropertyChanged(nameof(LimitEnforcementBadge));
+        OnPropertyChanged(nameof(IsSortOrderManual));
+        OnPropertyChanged(nameof(SortOrderBadge));
+        OnPropertyChanged(nameof(IsXmlSchemaManual));
+        OnPropertyChanged(nameof(XmlSchemaBadge));
+        OnPropertyChanged(nameof(IsIncludeProfileTagManual));
+        OnPropertyChanged(nameof(IncludeProfileTagBadge));
+        OnPropertyChanged(nameof(IsSkipScriptsManual));
+        OnPropertyChanged(nameof(SkipScriptsBadge));
+        OnPropertyChanged(nameof(IsWriteManifestManual));
+        OnPropertyChanged(nameof(WriteManifestBadge));
         OnPropertyChanged(nameof(IsDeliveryModeManual));
         OnPropertyChanged(nameof(DeliveryModeBadge));
         OnPropertyChanged(nameof(IsTreeInOutputManual));
@@ -447,6 +482,16 @@ public sealed class ExportFilesViewModel : ObservableObject
         }
     }
 
+    private void EnsureStrictEnforcementForManualLimit()
+    {
+        // Rule A: A manually typed per-file limit is ALWAYS enforced strictly unless user explicitly set LimitEnforcement to Soft
+        if (!_isApplyingProfile && !_manualOverrides.Contains("limitEnforcement") && _limitEnforcement != LimitEnforcementMode.Strict)
+        {
+            _limitEnforcement = LimitEnforcementMode.Strict;
+            OnPropertyChanged(nameof(LimitEnforcement));
+        }
+    }
+
     private string _maxLinesPerOutputText = string.Empty;
     public string MaxLinesPerOutputText
     {
@@ -456,6 +501,7 @@ public sealed class ExportFilesViewModel : ObservableObject
             if (SetProperty(ref _maxLinesPerOutputText, value))
             {
                 MarkFieldManual("maxLinesPerOutputFile");
+                if (TryParsePositiveInt(value, out _)) EnsureStrictEnforcementForManualLimit();
                 OnPropertyChanged(nameof(MaxLinesError));
                 OnPropertyChanged(nameof(CompactProfileSummary));
             }
@@ -472,6 +518,7 @@ public sealed class ExportFilesViewModel : ObservableObject
             if (SetProperty(ref _maxTokensPerFileText, value))
             {
                 MarkFieldManual("maxTokensPerOutputFile");
+                if (TryParsePositiveInt(value, out _)) EnsureStrictEnforcementForManualLimit();
                 OnPropertyChanged(nameof(MaxTokensError));
                 OnPropertyChanged(nameof(EffectiveTokenBudgetDisplay));
                 OnPropertyChanged(nameof(CompactProfileSummary));
@@ -490,6 +537,7 @@ public sealed class ExportFilesViewModel : ObservableObject
             if (SetProperty(ref _maxCharsPerOutputText, value))
             {
                 MarkFieldManual("maxCharsPerOutputFile");
+                if (TryParsePositiveInt(value, out _)) EnsureStrictEnforcementForManualLimit();
                 OnPropertyChanged(nameof(MaxCharsError));
                 OnPropertyChanged(nameof(CompactProfileSummary));
             }
@@ -589,6 +637,7 @@ public sealed class ExportFilesViewModel : ObservableObject
             if (SetProperty(ref _maxSizeMbPerOutputText, value))
             {
                 MarkFieldManual("maxSizeMbPerOutputFile");
+                if (TryParsePositiveDouble(value, out _)) EnsureStrictEnforcementForManualLimit();
                 OnPropertyChanged(nameof(MaxOutputSizeError));
                 OnPropertyChanged(nameof(CompactProfileSummary));
             }
@@ -616,8 +665,15 @@ public sealed class ExportFilesViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(ProfileReadingModeNoteEdit)) SelectedTargetProfile.Notes["readingMode"] = ProfileReadingModeNoteEdit.Trim();
         if (!string.IsNullOrWhiteSpace(ProfileOutputFormatNoteEdit)) SelectedTargetProfile.Notes["outputFormat"] = ProfileOutputFormatNoteEdit.Trim();
         SelectedTargetProfile.ReadingMode = ReadingMode;
+        SelectedTargetProfile.LimitEnforcement = LimitEnforcement;
         SelectedTargetProfile.DeliveryMode = DeliveryMode;
         SelectedTargetProfile.RawPackCreateZip = RawPackCreateZip;
+        SelectedTargetProfile.IncludeProfileTagInFilename = IncludeProfileTagInFilename;
+        SelectedTargetProfile.SkipExecutableScripts = SkipExecutableScripts;
+        SelectedTargetProfile.WriteManifestFile = WriteManifestFile;
+        SelectedTargetProfile.SingleUserMessageTaskStyle = SingleUserMessageTaskStyle;
+        SelectedTargetProfile.AskToQuoteFirst = ClaudeAskToQuoteFirst;
+        SelectedTargetProfile.TaskAnchorPrefix = string.IsNullOrWhiteSpace(TaskAnchorPrefix) ? null : TaskAnchorPrefix.Trim();
         SelectedTargetProfile.OutputFormat = OutputFormat;
         SelectedTargetProfile.LeanMarkdownHeaders = LeanMarkdownHeaders;
         SelectedTargetProfile.XmlSchema = XmlSchema;
@@ -697,7 +753,49 @@ public sealed class ExportFilesViewModel : ObservableObject
         set { if (SetProperty(ref _leanMarkdownHeaders, value)) MarkFieldManual("leanMarkdownHeaders"); }
     }
 
-    private TreeInOutputMode _treeInOutput = TreeInOutputMode.Full;
+    private LimitEnforcementMode _limitEnforcement = LimitEnforcementMode.Strict;
+    public LimitEnforcementMode LimitEnforcement
+    {
+        get => _limitEnforcement;
+        set { if (SetProperty(ref _limitEnforcement, value)) MarkFieldManual("limitEnforcement"); }
+    }
+
+    private bool _includeProfileTagInFilename;
+    public bool IncludeProfileTagInFilename
+    {
+        get => _includeProfileTagInFilename;
+        set { if (SetProperty(ref _includeProfileTagInFilename, value)) MarkFieldManual("includeProfileTagInFilename"); }
+    }
+
+    private bool _skipExecutableScripts;
+    public bool SkipExecutableScripts
+    {
+        get => _skipExecutableScripts;
+        set { if (SetProperty(ref _skipExecutableScripts, value)) MarkFieldManual("skipExecutableScripts"); }
+    }
+
+    private bool _writeManifestFile;
+    public bool WriteManifestFile
+    {
+        get => _writeManifestFile;
+        set { if (SetProperty(ref _writeManifestFile, value)) MarkFieldManual("writeManifestFile"); }
+    }
+
+    private bool _singleUserMessageTaskStyle;
+    public bool SingleUserMessageTaskStyle
+    {
+        get => _singleUserMessageTaskStyle;
+        set { if (SetProperty(ref _singleUserMessageTaskStyle, value)) MarkFieldManual("singleUserMessageTaskStyle"); }
+    }
+
+    private string _taskAnchorPrefix = string.Empty;
+    public string TaskAnchorPrefix
+    {
+        get => _taskAnchorPrefix;
+        set { if (SetProperty(ref _taskAnchorPrefix, value)) MarkFieldManual("taskAnchorPrefix"); }
+    }
+
+    private TreeInOutputMode _treeInOutput = TreeInOutputMode.None;
     public TreeInOutputMode TreeInOutput
     {
         get => _treeInOutput;
@@ -754,7 +852,11 @@ public sealed class ExportFilesViewModel : ObservableObject
     }
 
     private FileSortOrder _sortOrder = FileSortOrder.ByPath;
-    public FileSortOrder SortOrder { get => _sortOrder; set => SetProperty(ref _sortOrder, value); }
+    public FileSortOrder SortOrder
+    {
+        get => _sortOrder;
+        set { if (SetProperty(ref _sortOrder, value)) MarkFieldManual("defaultSortOrder"); }
+    }
 
     private SecretProtectionMode _secretMode = SecretProtectionMode.SkipByNameRedactContent;
     public SecretProtectionMode SecretMode { get => _secretMode; set => SetProperty(ref _secretMode, value); }
@@ -959,7 +1061,13 @@ public sealed class ExportFilesViewModel : ObservableObject
             RespectGitIgnore = true;
             MaxFileSizeMbText = Defaults.DefaultMaxFileSizeMb.ToString(CultureInfo.InvariantCulture);
             OutputFileCountText = Defaults.DefaultOutputFileCount.ToString(CultureInfo.InvariantCulture);
-            MaxSizeMbPerOutputText = "2";
+            MaxLinesPerOutputText = string.Empty;
+            MaxTokensPerFileText = string.Empty;
+            MaxCharsPerOutputText = string.Empty;
+            MaxSizeMbPerOutputText = string.Empty;
+            MaxFilesPerChatText = string.Empty;
+            MaxTotalKbPerChatText = string.Empty;
+            MaxTotalTokensPerChatText = string.Empty;
             OutputPrefix = Defaults.DefaultOutputPrefix;
             OutputDirectory = string.IsNullOrWhiteSpace(defaultOutDir) ? Defaults.GetDefaultExportFilesDirectory() : defaultOutDir;
             SortOrder = FileSortOrder.ByPath;
@@ -967,6 +1075,8 @@ public sealed class ExportFilesViewModel : ObservableObject
             TaskInstructions = string.Empty;
             ClaudeAskToQuoteFirst = false;
             GeminiFinalConstraints = string.Empty;
+            TaskAnchorPrefix = string.Empty;
+            SingleUserMessageTaskStyle = false;
             InstructionFileHandling = InstructionFileHandling.Warn;
             RemoveBlankLines = CollapseBlankLines = TrimTrailingWhitespace = StripComments = NormalizeLineEndings = ConvertTabsToSpaces = false;
             MetaSize = MetaLastModified = MetaSha256 = IncludeLineNumbers = false;
@@ -988,14 +1098,25 @@ public sealed class ExportFilesViewModel : ObservableObject
         else
         {
             _manualOverrides.Clear();
+            ReadingMode = ProfileReadingMode.InlineContext;
+            LimitEnforcement = LimitEnforcementMode.Strict;
+            DeliveryMode = ExportDeliveryMode.BundledFiles;
+            IncludeProfileTagInFilename = false;
+            SkipExecutableScripts = false;
+            WriteManifestFile = false;
             SplitMode = SplitMode.ByFileCount;
             OutputFormat = OutputFormat.PlainText;
+            LeanMarkdownHeaders = false;
             XmlSchema = XmlSchemaKind.SimpleFileTags;
             TreePlacement = StructureTreePlacement.None;
+            TreeInOutput = TreeInOutputMode.None;
             InstructionPlacement = InstructionPlacement.End;
             UseRelativePaths = false;
             MetaTokens = MetaLines = false;
-            MaxTokensPerFileText = "128000";
+            KeepFoldersTogether = false;
+            IncludeFileOfMHeader = false;
+            IncludeEndMarker = false;
+            IncludeTruncationCheckText = false;
             SafetyMarginPercent = 20;
             WarnOnInstructionFiles = false;
             NotifyProfileStateChanged();
@@ -1031,8 +1152,14 @@ public sealed class ExportFilesViewModel : ObservableObject
             OutputPrefix = string.IsNullOrWhiteSpace(s.OutputPrefix) ? Defaults.DefaultOutputPrefix : s.OutputPrefix;
             OutputDirectory = string.IsNullOrWhiteSpace(s.OutputDirectory) ? Defaults.GetDefaultExportFilesDirectory() : s.OutputDirectory;
             ReadingMode = s.ReadingMode;
+            LimitEnforcement = s.LimitEnforcement;
             DeliveryMode = s.DeliveryMode;
             RawPackCreateZip = s.RawPackCreateZip;
+            IncludeProfileTagInFilename = s.IncludeProfileTagInFilename;
+            SkipExecutableScripts = s.SkipExecutableScripts;
+            WriteManifestFile = s.WriteManifestFile;
+            SingleUserMessageTaskStyle = s.SingleUserMessageTaskStyle;
+            TaskAnchorPrefix = s.TaskAnchorPrefix ?? string.Empty;
             LeanMarkdownHeaders = s.LeanMarkdownHeaders;
             TreeInOutput = s.TreeInOutput;
             IncludeEndMarker = s.IncludeEndMarker;
@@ -1081,7 +1208,11 @@ public sealed class ExportFilesViewModel : ObservableObject
 
             if (TargetProfiles.Count > 0)
             {
-                _selectedTargetProfile = TargetProfiles.FirstOrDefault(p => p.Id.Equals(s.TargetProfileId, StringComparison.OrdinalIgnoreCase))
+                var pid = string.IsNullOrWhiteSpace(s.TargetProfileId) || s.TargetProfileId.Equals("custom", StringComparison.OrdinalIgnoreCase)
+                    ? "none"
+                    : s.TargetProfileId;
+                _selectedTargetProfile = TargetProfiles.FirstOrDefault(p => p.Id.Equals(pid, StringComparison.OrdinalIgnoreCase))
+                                         ?? TargetProfiles.FirstOrDefault(p => p.IsCustom)
                                          ?? TargetProfiles.Last();
                 RefreshTaskTemplates();
             }
@@ -1104,7 +1235,7 @@ public sealed class ExportFilesViewModel : ObservableObject
 
     public ExportFilesSettings ToSettings() => new()
     {
-        TargetProfileId = SelectedTargetProfile?.Id ?? "custom",
+        TargetProfileId = SelectedTargetProfile?.Id ?? "none",
         ManualOverrides = [.. _manualOverrides],
         SourcePaths = [.. SourcePaths],
         Extensions = [.. Extensions],
@@ -1131,8 +1262,14 @@ public sealed class ExportFilesViewModel : ObservableObject
         OutputPrefix = string.IsNullOrWhiteSpace(OutputPrefix) ? Defaults.DefaultOutputPrefix : OutputPrefix.Trim(),
         OutputDirectory = string.IsNullOrWhiteSpace(OutputDirectory) ? Defaults.GetDefaultExportFilesDirectory() : OutputDirectory.Trim(),
         ReadingMode = ReadingMode,
+        LimitEnforcement = LimitEnforcement,
         DeliveryMode = DeliveryMode,
         RawPackCreateZip = RawPackCreateZip,
+        IncludeProfileTagInFilename = IncludeProfileTagInFilename,
+        SkipExecutableScripts = SkipExecutableScripts,
+        WriteManifestFile = WriteManifestFile,
+        SingleUserMessageTaskStyle = SingleUserMessageTaskStyle,
+        TaskAnchorPrefix = TaskAnchorPrefix,
         LeanMarkdownHeaders = LeanMarkdownHeaders,
         TreeInOutput = TreeInOutput,
         IncludeEndMarker = IncludeEndMarker,
@@ -1273,10 +1410,18 @@ public sealed class ExportFilesViewModel : ObservableObject
             XmlSchema = XmlSchema,
             SortOrder = SortOrder,
             SecretMode = SecretMode,
-            ProfileId = SelectedTargetProfile?.Id ?? "custom",
+            ProfileId = SelectedTargetProfile?.Id ?? "none",
+            ActiveProfile = SelectedTargetProfile,
             ReadingMode = ReadingMode,
+            LimitEnforcement = LimitEnforcement,
             DeliveryMode = DeliveryMode,
             RawPackCreateZip = RawPackCreateZip,
+            IncludeProfileTagInFilename = IncludeProfileTagInFilename,
+            SkipExecutableScripts = SkipExecutableScripts,
+            WriteManifestFile = WriteManifestFile,
+            RawPackNote = SelectedTargetProfile?.RawPackNote,
+            SingleUserMessageTaskStyle = SingleUserMessageTaskStyle,
+            TaskAnchorPrefix = TaskAnchorPrefix,
             LeanMarkdownHeaders = LeanMarkdownHeaders,
             TreePlacement = TreePlacement,
             TreeInOutput = TreeInOutput,

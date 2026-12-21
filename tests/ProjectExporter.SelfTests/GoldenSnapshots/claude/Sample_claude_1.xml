@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File 1 of 1 -->
+<documents>
+  <document index="0">
+    <source>project_structure</source>
+    <document_content><![CDATA[
+============================================================
+PROJECT STRUCTURE
+============================================================
+
+Generated: <TIMESTAMP>
+
+------------------------------------------------------------
+ROOT: <SAMPLE_ROOT>
+------------------------------------------------------------
+
+GoldenSampleProject/
+├── src/
+│   ├── Services/
+│   │   └── Greeter.cs
+│   └── Program.cs
+├── tests/
+│   └── GreeterTests.cs
+├── deploy.sh
+└── README.md
+
+
+============================================================
+SUMMARY
+============================================================
+
+Roots       : 1
+Directories : 3
+Files       : 5
+Max Depth   : Unlimited
+Deepest     : 3
+]]></document_content>
+  </document>
+  <document index="1">
+    <source>deploy.sh</source>
+    <metadata>Lines: 3 | Tokens: ~7</metadata>
+    <document_content><![CDATA[
+#!/bin/sh
+echo deploy
+
+]]></document_content>
+  </document>
+  <document index="2">
+    <source>README.md</source>
+    <metadata>Lines: 3 | Tokens: ~15</metadata>
+    <document_content><![CDATA[
+# SampleApp
+A tiny synthetic project for snapshot tests.
+
+]]></document_content>
+  </document>
+  <document index="3">
+    <source>src/Program.cs</source>
+    <metadata>Lines: 3 | Tokens: ~23</metadata>
+    <document_content><![CDATA[
+using SampleApp.Services;
+Console.WriteLine(new Greeter().Hello("Alice"));
+
+]]></document_content>
+  </document>
+  <document index="4">
+    <source>src/Services/Greeter.cs</source>
+    <metadata>Lines: 6 | Tokens: ~33</metadata>
+    <document_content><![CDATA[
+namespace SampleApp.Services;
+public class Greeter
+{
+    public string Hello(string name) => $"Hello, {name}!";
+}
+
+]]></document_content>
+  </document>
+  <document index="5">
+    <source>tests/GreeterTests.cs</source>
+    <metadata>Lines: 3 | Tokens: ~23</metadata>
+    <document_content><![CDATA[
+namespace SampleApp.Tests;
+public class GreeterTests { public void Test() { } }
+
+]]></document_content>
+  </document>
+</documents>
+
+<task>
+Review this sample codebase and report any bugs.
+</task>

@@ -39,6 +39,8 @@ Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; Minimum supported OS: Windows 10 version 1809 (build 17763)
+MinVersion=10.0.17763
 ; Per-user install by default with dialog option to install for all users
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog

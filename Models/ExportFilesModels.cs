@@ -39,14 +39,22 @@ public sealed class ExportFilesOptions
     public bool DeduplicateByHash { get; init; }
     public bool SkipMinifiedOrGenerated { get; init; }
 
-    // Target Model Profile, Reading Mode, Delivery Mode & Task Instructions
+    // Target Model Profile (preset only — all behaviors controlled by explicit fields below!)
     public string? ProfileId { get; init; }
+    public TargetProfile? ActiveProfile { get; init; }
     public ProfileReadingMode ReadingMode { get; init; } = ProfileReadingMode.InlineContext;
+    public LimitEnforcementMode LimitEnforcement { get; init; } = LimitEnforcementMode.Strict;
     public ExportDeliveryMode DeliveryMode { get; init; } = ExportDeliveryMode.BundledFiles;
     public bool RawPackCreateZip { get; init; } = true;
+    public bool IncludeProfileTagInFilename { get; init; }
+    public bool SkipExecutableScripts { get; init; }
+    public bool WriteManifestFile { get; init; }
+    public string? RawPackNote { get; init; }
+    public bool SingleUserMessageTaskStyle { get; init; }
+    public string? TaskAnchorPrefix { get; init; }
     public bool LeanMarkdownHeaders { get; init; }
     public StructureTreePlacement TreePlacement { get; init; } = StructureTreePlacement.None;
-    public TreeInOutputMode TreeInOutput { get; init; } = TreeInOutputMode.Full;
+    public TreeInOutputMode TreeInOutput { get; init; } = TreeInOutputMode.None;
     public InstructionPlacement InstructionPlacement { get; init; } = InstructionPlacement.End;
     public bool IncludeEndMarker { get; init; }
     public bool IncludeTruncationCheckText { get; init; }
