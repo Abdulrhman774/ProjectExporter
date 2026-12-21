@@ -342,6 +342,7 @@ public sealed class ExportFilesViewModel : ObservableObject
     private void NotifyProfileStateChanged()
     {
         OnPropertyChanged(nameof(SelectedTargetProfile));
+        OnPropertyChanged(nameof(ProfileExpanderHeader));
         OnPropertyChanged(nameof(IsProfileActive));
         OnPropertyChanged(nameof(IsClaudeProfile));
         OnPropertyChanged(nameof(IsChatGptProfile));
@@ -733,10 +734,17 @@ public sealed class ExportFilesViewModel : ObservableObject
             {
                 MarkFieldManual("deliveryMode");
                 OnPropertyChanged(nameof(IsRawPackDelivery));
+                OnPropertyChanged(nameof(IsBundledDelivery));
                 OnPropertyChanged(nameof(CompactProfileSummary));
             }
         }
     }
+    public string ProfileExpanderHeader =>
+        SelectedTargetProfile is { IsCustom: false } p
+            ? $"Target Model Profile: {p.Name} (optional preset)"
+            : "Target Model Profile: None / Manual (optional preset)";
+
+    public bool IsBundledDelivery => DeliveryMode == ExportDeliveryMode.BundledFiles;
     public bool IsRawPackDelivery => DeliveryMode == ExportDeliveryMode.RawPack;
 
     private bool _rawPackCreateZip = true;

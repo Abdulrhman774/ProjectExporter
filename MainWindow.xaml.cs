@@ -208,17 +208,20 @@ public partial class MainWindow : Window
 
     private void ScrollToFilesProfile_Click(object sender, RoutedEventArgs e)
     {
-        FilesProfileCard.BringIntoView();
+        FilesProfileExpander.IsExpanded = true;
+        FilesProfileExpander.BringIntoView();
     }
 
     private void ScrollToStructureProfile_Click(object sender, RoutedEventArgs e)
     {
-        StructureProfileCard.BringIntoView();
+        StructureProfileExpander.IsExpanded = true;
+        StructureProfileExpander.BringIntoView();
     }
 
     private void ScrollToAllProfile_Click(object sender, RoutedEventArgs e)
     {
-        ExportAllProfileCard.BringIntoView();
+        ExportAllProfileExpander.IsExpanded = true;
+        ExportAllProfileExpander.BringIntoView();
     }
 
     private async void PickFilesFromTree_Click(object sender, RoutedEventArgs e)

@@ -12,7 +12,7 @@ void Assert(bool cond, string message)
     if (!cond) throw new Exception("ASSERTION FAILED: " + message);
 }
 
-Console.WriteLine("Running ProjectExporter Phase 1a full self-test suite (19 suites + golden snapshots)...\n");
+Console.WriteLine("Running ProjectExporter Phase 1a/1b full self-test suite (20 suites + 10 golden baselines)...\n");
 
 string FindRepoRoot()
 {
@@ -1037,7 +1037,227 @@ try
         Console.WriteLine("[PASS] 19. Phase 1a Logic (None/Manual, cloned profile parity, Rule A strict limits, ConflictChecker, EffectiveSettings & v4/v7 migrations)");
     }
 
-    Console.WriteLine("\nALL 19 PHASE 1A SELF-TEST SUITES PASSED!");
+    // 20. V1 Migration Fidelity (v6 custom & built-in -> byte-identical to pre-refactor golden + .pre-v7/.pre-v4 .bak)
+    //     & V2 Expanded Golden Comparison (HEAD baselines: multi-part split, Claude quote+CDATA, Gemini constraints, DeepSeek single-msg)
+    {
+        // 20a. V1: synthetic v6 settings.json ("custom" with full tree + File N of M) + v3 profiles.json
+        var v1DataDir = Path.Combine(tmpRoot, "V1MigData");
+        Directory.CreateDirectory(v1DataDir);
+        var prevEnvV1 = Environment.GetEnvironmentVariable("PROJECTEXPORTER_DATA_DIR");
+        try
+        {
+            Environment.SetEnvironmentVariable("PROJECTEXPORTER_DATA_DIR", v1DataDir);
+            var sPath = Path.Combine(v1DataDir, "settings.json");
+            var pPath = Path.Combine(v1DataDir, "profiles.json");
+
+            // Write realistic v6 settings.json (old "custom" user with Full tree & File N of M header)
+            File.WriteAllText(sPath, """
+            {
+              "SettingsVersion": 6,
+              "ExportFiles": {
+                "TargetProfileId": "custom",
+                "OutputFormat": "PlainText",
+                "ReadingMode": "InlineContext",
+                "DeliveryMode": "BundledFiles",
+                "TreePlacement": "FirstFile",
+                "TreeInOutput": "Full",
+                "InstructionPlacement": "End",
+                "IncludeFileOfMHeader": true,
+                "IncludeEndMarker": false,
+                "IncludeTruncationCheckText": false,
+                "SplitMode": "ByFileCount",
+                "OutputFileCount": 1,
+                "TaskInstructions": "Review this sample codebase and report any bugs."
+              }
+            }
+            """);
+            // Write realistic v3 profiles.json
+            File.WriteAllText(pPath, """
+            [
+              { "SchemaVersion": 3, "Id": "deepseek", "Name": "DeepSeek (Chat App)", "LimitsVerified": false },
+              { "SchemaVersion": 3, "Id": "custom", "Name": "Custom / Manual", "IsCustom": true, "LimitsVerified": true }
+            ]
+            """);
+
+            var sSvc = new SettingsService();
+            var pSvc = new TargetProfileService();
+            var migratedSettings = sSvc.Load();
+            var migratedProfiles = pSvc.LoadProfiles();
+
+            Assert(File.Exists(sPath + ".pre-v7.bak"), "One-time settings.json.pre-v7.bak created before migration");
+            Assert(File.Exists(pPath + ".pre-v4.bak"), "One-time profiles.json.pre-v4.bak created before migration");
+            Assert(migratedSettings.ExportFiles.TargetProfileId == "none", "v6 custom mapped to none");
+            Assert(migratedSettings.ExportFiles.TreeInOutput == TreeInOutputMode.Full && migratedSettings.ExportFiles.IncludeFileOfMHeader,
+                "v6 custom user preserved Full tree and File N of M header");
+
+            // Recreate same deterministic GoldenSampleProject and verify byte-identical output to pre-refactor GoldenSnapshots/custom/Sample_1.txt!
+            var v1Sample = Path.Combine(tmpRoot, "v1_tmp", "GoldenSampleProject");
+            Directory.CreateDirectory(Path.Combine(v1Sample, "src", "Services"));
+            Directory.CreateDirectory(Path.Combine(v1Sample, "tests"));
+            File.WriteAllText(Path.Combine(v1Sample, "README.md"), "# SampleApp\nA tiny synthetic project for snapshot tests.\n");
+            File.WriteAllText(Path.Combine(v1Sample, "src", "Program.cs"), "using SampleApp.Services;\nConsole.WriteLine(new Greeter().Hello(\"Alice\"));\n");
+            File.WriteAllText(Path.Combine(v1Sample, "src", "Services", "Greeter.cs"), "namespace SampleApp.Services;\npublic class Greeter\n{\n    public string Hello(string name) => $\"Hello, {name}!\";\n}\n");
+            File.WriteAllText(Path.Combine(v1Sample, "tests", "GreeterTests.cs"), "namespace SampleApp.Tests;\npublic class GreeterTests { public void Test() { } }\n");
+            File.WriteAllText(Path.Combine(v1Sample, "deploy.sh"), "#!/bin/sh\necho deploy\n");
+
+            string NormV1(string s) => System.Text.RegularExpressions.Regex.Replace(
+                s.Replace("\r\n", "\n").Replace(v1Sample, "<SAMPLE_ROOT>").Replace(v1Sample.Replace('\\', '/'), "<SAMPLE_ROOT>"),
+                @"Generated:\s+\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}", "Generated: <TIMESTAMP>");
+
+            var v1CustomOut = Path.Combine(tmpRoot, "V1CustomOut");
+            var ef = migratedSettings.ExportFiles;
+            var resV1Custom = await new FileExporterService().ExportAsync(new ExportFilesOptions
+            {
+                SourcePaths = [v1Sample], Extensions = [".cs", ".md", ".sh"],
+                ProfileId = ef.TargetProfileId,
+                ActiveProfile = migratedProfiles.First(p => p.Id == ef.TargetProfileId),
+                ReadingMode = ef.ReadingMode, LimitEnforcement = ef.LimitEnforcement, DeliveryMode = ef.DeliveryMode,
+                Format = ef.OutputFormat, TreeInOutput = ef.TreeInOutput, InstructionPlacement = ef.InstructionPlacement,
+                IncludeFileOfMHeader = ef.IncludeFileOfMHeader, IncludeEndMarker = ef.IncludeEndMarker,
+                IncludeTruncationCheckText = ef.IncludeTruncationCheckText, SplitMode = ef.SplitMode,
+                OutputFileCount = ef.OutputFileCount, TaskInstructions = ef.TaskInstructions,
+                OutputDirectory = v1CustomOut, OutputPrefix = "Sample"
+            });
+            Assert(resV1Custom.Success, "V1 migrated custom export succeeded");
+            var goldenCustom = File.ReadAllText(Path.Combine(repoRoot, "tests", "ProjectExporter.SelfTests", "GoldenSnapshots", "custom", "Sample_1.txt")).Replace("\r\n", "\n");
+            var actualCustom = NormV1(File.ReadAllText(Path.Combine(v1CustomOut, "Sample_1.txt")));
+            Assert(actualCustom == goldenCustom, "V1: Migrated v6 'custom' user output is BYTE-IDENTICAL to pre-refactor golden!");
+
+            // V1 built-in check: v6 user with "deepseek" selected -> stays deepseek & byte-identical to golden!
+            var sPathDs = Path.Combine(v1DataDir, "settings_ds.json");
+            File.WriteAllText(sPathDs, """
+            {
+              "SettingsVersion": 6,
+              "ExportFiles": {
+                "TargetProfileId": "deepseek",
+                "OutputFormat": "Markdown",
+                "LeanMarkdownHeaders": true,
+                "ReadingMode": "InlineContext",
+                "DeliveryMode": "BundledFiles",
+                "TreePlacement": "FirstFile",
+                "TreeInOutput": "DirectoriesOnlyWithCounts",
+                "InstructionPlacement": "StartAndEnd",
+                "SortOrder": "ByImportance",
+                "IncludeFileOfMHeader": true,
+                "IncludeEndMarker": true,
+                "IncludeTruncationCheckText": true,
+                "MaxLinesPerOutputFile": 1200,
+                "MaxTokensPerOutputFile": 12000,
+                "MaxSizeMbPerOutputFile": 0.04,
+                "SplitMode": "ByMaxTokens",
+                "TaskInstructions": "Review this sample codebase and report any bugs."
+              }
+            }
+            """);
+            var migDs = new SettingsService(sPathDs).Load();
+            Assert(migDs.ExportFiles.TargetProfileId == "deepseek", "V1: Built-in deepseek profile preserved on v6->v7 upgrade");
+            var dsProf = migratedProfiles.First(p => p.Id == "deepseek");
+            var v1DsOut = Path.Combine(tmpRoot, "V1DsOut");
+            var resV1Ds = await new FileExporterService().ExportAsync(new ExportFilesOptions
+            {
+                SourcePaths = [v1Sample], Extensions = [".cs", ".md", ".sh"],
+                ProfileId = dsProf.Id, ActiveProfile = dsProf,
+                ReadingMode = dsProf.ReadingMode, LimitEnforcement = dsProf.LimitEnforcement, DeliveryMode = dsProf.DeliveryMode,
+                Format = dsProf.OutputFormat, LeanMarkdownHeaders = dsProf.LeanMarkdownHeaders,
+                IncludeProfileTagInFilename = dsProf.IncludeProfileTagInFilename,
+                SingleUserMessageTaskStyle = dsProf.SingleUserMessageTaskStyle,
+                TreeInOutput = dsProf.TreeInOutput, InstructionPlacement = dsProf.InstructionPlacement,
+                SortOrder = dsProf.DefaultSortOrder, IncludeFileOfMHeader = dsProf.IncludeFileOfMHeader,
+                IncludeEndMarker = dsProf.IncludeEndMarker, IncludeTruncationCheckText = dsProf.IncludeTruncationCheckText,
+                MaxLinesPerOutputFile = dsProf.MaxLinesPerOutputFile, MaxTokensPerOutputFile = dsProf.MaxTokensPerOutputFile,
+                MaxSizeMbPerOutputFile = dsProf.MaxSizeMbPerOutputFile, SplitMode = dsProf.SplitStrategy,
+                TaskInstructions = migDs.ExportFiles.TaskInstructions,
+                Metadata = new HeaderMetadataOptions { UseRelativePaths = dsProf.UseRelativePaths },
+                OutputDirectory = v1DsOut, OutputPrefix = "Sample"
+            });
+            Assert(resV1Ds.Success, "V1 migrated deepseek export succeeded");
+            var goldenDs = File.ReadAllText(Path.Combine(repoRoot, "tests", "ProjectExporter.SelfTests", "GoldenSnapshots", "deepseek", "Sample_deepseek_1.md")).Replace("\r\n", "\n");
+            Assert(NormV1(File.ReadAllText(Path.Combine(v1DsOut, "Sample_deepseek_1.md"))) == goldenDs, "V1: Migrated v6 deepseek output is BYTE-IDENTICAL to pre-refactor golden!");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PROJECTEXPORTER_DATA_DIR", prevEnvV1);
+        }
+
+        // 20b. V2 Expanded Golden Comparison against HEAD baselines (claude quote+CDATA, gemini constraints, deepseek multipart)
+        var v2Sample = Path.Combine(tmpRoot, "v2_tmp", "SampleV2");
+        Directory.CreateDirectory(Path.Combine(v2Sample, "src"));
+        File.WriteAllText(Path.Combine(v2Sample, "README.md"), "# SampleV2\nExtended golden fixture.\n");
+        File.WriteAllText(Path.Combine(v2Sample, "src", "XmlData.xml"), "<root><![CDATA[inner ]]> value]]></root>\n");
+        File.WriteAllText(Path.Combine(v2Sample, "src", "LongFile.cs"),
+            string.Join("\n", Enumerable.Range(1, 95).Select(i => i % 25 == 0 ? "}" : $"public class Line{i} {{ public int X => {i}; }}")) + "\n");
+
+        string NormV2(string s) => System.Text.RegularExpressions.Regex.Replace(
+            s.Replace("\r\n", "\n").Replace(v2Sample, "<SAMPLE_ROOT>").Replace(v2Sample.Replace('\\', '/'), "<SAMPLE_ROOT>"),
+            @"Generated:\s+\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}", "Generated: <TIMESTAMP>");
+
+        var v2BuiltIns = TargetProfileService.CreateBuiltInProfiles();
+        var v2Exp = new FileExporterService();
+        var v2GoldenRoot = Path.Combine(repoRoot, "tests", "ProjectExporter.SelfTests", "GoldenSnapshots");
+
+        async Task AssertMatchesHeadGolden(string caseName, ExportFilesOptions opts)
+        {
+            var r = await v2Exp.ExportAsync(opts);
+            Assert(r.Success, $"V2 case {caseName} failed: {r.WarningOrError}");
+            var snapDir = Path.Combine(v2GoldenRoot, caseName);
+            var expFiles = Directory.EnumerateFiles(snapDir, "*", SearchOption.AllDirectories)
+                .ToDictionary(f => Path.GetRelativePath(snapDir, f).Replace('\\', '/'), f => File.ReadAllText(f).Replace("\r\n", "\n"), StringComparer.OrdinalIgnoreCase);
+            var actFiles = Directory.EnumerateFiles(opts.OutputDirectory, "*", SearchOption.AllDirectories)
+                .ToDictionary(f => Path.GetRelativePath(opts.OutputDirectory, f).Replace('\\', '/'), f => NormV2(File.ReadAllText(f)), StringComparer.OrdinalIgnoreCase);
+
+            Assert(expFiles.Count == actFiles.Count, $"V2 {caseName}: file count mismatch (exp={expFiles.Count}, act={actFiles.Count})");
+            foreach (var (k, expText) in expFiles)
+            {
+                Assert(actFiles.TryGetValue(k, out var actText), $"V2 {caseName}: missing file {k}");
+                Assert(actText == expText, $"V2 {caseName}: content diff in {k}");
+            }
+        }
+
+        var cProf = v2BuiltIns.First(p => p.Id == "claude");
+        await AssertMatchesHeadGolden("v2_claude_quote_cdata", new ExportFilesOptions
+        {
+            SourcePaths = [v2Sample], Extensions = [".cs", ".xml", ".md"],
+            ProfileId = cProf.Id, ActiveProfile = cProf, ReadingMode = cProf.ReadingMode, LimitEnforcement = cProf.LimitEnforcement,
+            DeliveryMode = cProf.DeliveryMode, IncludeProfileTagInFilename = true,
+            Format = OutputFormat.Xml, XmlSchema = XmlSchemaKind.ClaudeDocuments,
+            TreeInOutput = TreeInOutputMode.Full, InstructionPlacement = InstructionPlacement.End, IncludeFileOfMHeader = true,
+            ClaudeAskToQuoteFirst = true, TaskInstructions = "Review XML handling.",
+            Metadata = new HeaderMetadataOptions { IncludeTokens = true, IncludeLines = true, UseRelativePaths = true },
+            OutputDirectory = Path.Combine(tmpRoot, "v2_out_claude"), OutputPrefix = "Sample"
+        });
+
+        var gProf = v2BuiltIns.First(p => p.Id == "gemini");
+        await AssertMatchesHeadGolden("v2_gemini_constraints", new ExportFilesOptions
+        {
+            SourcePaths = [v2Sample], Extensions = [".cs", ".xml", ".md"],
+            ProfileId = gProf.Id, ActiveProfile = gProf, ReadingMode = gProf.ReadingMode, LimitEnforcement = gProf.LimitEnforcement,
+            DeliveryMode = gProf.DeliveryMode, IncludeProfileTagInFilename = true,
+            Format = OutputFormat.Xml, XmlSchema = gProf.XmlSchema, TaskAnchorPrefix = gProf.TaskAnchorPrefix,
+            TreeInOutput = TreeInOutputMode.DirectoriesOnlyWithCounts, InstructionPlacement = InstructionPlacement.End, IncludeFileOfMHeader = true,
+            IncludeEndMarker = true, IncludeTruncationCheckText = true,
+            TaskInstructions = "Audit the code.", GeminiFinalConstraints = "Do not rewrite working code.",
+            Metadata = new HeaderMetadataOptions { IncludeTokens = true, IncludeLines = true, UseRelativePaths = true },
+            OutputDirectory = Path.Combine(tmpRoot, "v2_out_gemini"), OutputPrefix = "Sample"
+        });
+
+        var dProf = v2BuiltIns.First(p => p.Id == "deepseek");
+        await AssertMatchesHeadGolden("v2_deepseek_multipart", new ExportFilesOptions
+        {
+            SourcePaths = [v2Sample], Extensions = [".cs", ".xml", ".md"],
+            ProfileId = dProf.Id, ActiveProfile = dProf, ReadingMode = ProfileReadingMode.InlineContext, LimitEnforcement = LimitEnforcementMode.Strict,
+            DeliveryMode = ExportDeliveryMode.BundledFiles, IncludeProfileTagInFilename = true,
+            Format = OutputFormat.Markdown, LeanMarkdownHeaders = true, SingleUserMessageTaskStyle = true,
+            TreeInOutput = TreeInOutputMode.DirectoriesOnlyWithCounts, InstructionPlacement = InstructionPlacement.StartAndEnd,
+            MaxLinesPerOutputFile = 45, IncludeFileOfMHeader = true, IncludeEndMarker = true, IncludeTruncationCheckText = true,
+            TaskInstructions = "Find bugs.",
+            Metadata = new HeaderMetadataOptions { UseRelativePaths = true },
+            OutputDirectory = Path.Combine(tmpRoot, "v2_out_ds"), OutputPrefix = "Sample"
+        });
+
+        Console.WriteLine("[PASS] 20. V1 Migration Fidelity (.pre-v7/.pre-v4 .bak + byte-identical v6 custom/deepseek) & V2 Expanded HEAD Goldens (0 diffs!)");
+    }
+
+    Console.WriteLine("\nALL 20 SELF-TEST SUITES PASSED!");
 }
 finally
 {

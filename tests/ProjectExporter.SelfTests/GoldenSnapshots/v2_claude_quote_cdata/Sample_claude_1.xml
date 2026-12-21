@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File 1 of 1 -->
+<documents>
+  <document index="0">
+    <source>project_structure</source>
+    <document_content><![CDATA[
+============================================================
+PROJECT STRUCTURE
+============================================================
+
+Generated: <TIMESTAMP>
+
+------------------------------------------------------------
+ROOT: <SAMPLE_ROOT>
+------------------------------------------------------------
+
+SampleV2/
+├── src/
+│   ├── LongFile.cs
+│   └── XmlData.xml
+└── README.md
+
+
+============================================================
+SUMMARY
+============================================================
+
+Roots       : 1
+Directories : 1
+Files       : 3
+Max Depth   : Unlimited
+Deepest     : 2
+]]></document_content>
+  </document>
+  <document index="1">
+    <source>README.md</source>
+    <metadata>Lines: 3 | Tokens: ~10</metadata>
+    <document_content><![CDATA[
+# SampleV2
+Extended golden fixture.
+
+]]></document_content>
+  </document>
+  <document index="2">
+    <source>src/LongFile.cs</source>
+    <metadata>Lines: 96 | Tokens: ~1,159</metadata>
+    <document_content><![CDATA[
+public class Line1 { public int X => 1; }
+public class Line2 { public int X => 2; }
+public class Line3 { public int X => 3; }
+public class Line4 { public int X => 4; }
+public class Line5 { public int X => 5; }
+public class Line6 { public int X => 6; }
+public class Line7 { public int X => 7; }
+public class Line8 { public int X => 8; }
+public class Line9 { public int X => 9; }
+public class Line10 { public int X => 10; }
+public class Line11 { public int X => 11; }
+public class Line12 { public int X => 12; }
+public class Line13 { public int X => 13; }
+public class Line14 { public int X => 14; }
+public class Line15 { public int X => 15; }
+public class Line16 { public int X => 16; }
+public class Line17 { public int X => 17; }
+public class Line18 { public int X => 18; }
+public class Line19 { public int X => 19; }
+public class Line20 { public int X => 20; }
+public class Line21 { public int X => 21; }
+public class Line22 { public int X => 22; }
+public class Line23 { public int X => 23; }
+public class Line24 { public int X => 24; }
+}
+public class Line26 { public int X => 26; }
+public class Line27 { public int X => 27; }
+public class Line28 { public int X => 28; }
+public class Line29 { public int X => 29; }
+public class Line30 { public int X => 30; }
+public class Line31 { public int X => 31; }
+public class Line32 { public int X => 32; }
+public class Line33 { public int X => 33; }
+public class Line34 { public int X => 34; }
+public class Line35 { public int X => 35; }
+public class Line36 { public int X => 36; }
+public class Line37 { public int X => 37; }
+public class Line38 { public int X => 38; }
+public class Line39 { public int X => 39; }
+public class Line40 { public int X => 40; }
+public class Line41 { public int X => 41; }
+public class Line42 { public int X => 42; }
+public class Line43 { public int X => 43; }
+public class Line44 { public int X => 44; }
+public class Line45 { public int X => 45; }
+public class Line46 { public int X => 46; }
+public class Line47 { public int X => 47; }
+public class Line48 { public int X => 48; }
+public class Line49 { public int X => 49; }
+}
+public class Line51 { public int X => 51; }
+public class Line52 { public int X => 52; }
+public class Line53 { public int X => 53; }
+public class Line54 { public int X => 54; }
+public class Line55 { public int X => 55; }
+public class Line56 { public int X => 56; }
+public class Line57 { public int X => 57; }
+public class Line58 { public int X => 58; }
+public class Line59 { public int X => 59; }
+public class Line60 { public int X => 60; }
+public class Line61 { public int X => 61; }
+public class Line62 { public int X => 62; }
+public class Line63 { public int X => 63; }
+public class Line64 { public int X => 64; }
+public class Line65 { public int X => 65; }
+public class Line66 { public int X => 66; }
+public class Line67 { public int X => 67; }
+public class Line68 { public int X => 68; }
+public class Line69 { public int X => 69; }
+public class Line70 { public int X => 70; }
+public class Line71 { public int X => 71; }
+public class Line72 { public int X => 72; }
+public class Line73 { public int X => 73; }
+public class Line74 { public int X => 74; }
+}
+public class Line76 { public int X => 76; }
+public class Line77 { public int X => 77; }
+public class Line78 { public int X => 78; }
+public class Line79 { public int X => 79; }
+public class Line80 { public int X => 80; }
+public class Line81 { public int X => 81; }
+public class Line82 { public int X => 82; }
+public class Line83 { public int X => 83; }
+public class Line84 { public int X => 84; }
+public class Line85 { public int X => 85; }
+public class Line86 { public int X => 86; }
+public class Line87 { public int X => 87; }
+public class Line88 { public int X => 88; }
+public class Line89 { public int X => 89; }
+public class Line90 { public int X => 90; }
+public class Line91 { public int X => 91; }
+public class Line92 { public int X => 92; }
+public class Line93 { public int X => 93; }
+public class Line94 { public int X => 94; }
+public class Line95 { public int X => 95; }
+
+]]></document_content>
+  </document>
+  <document index="3">
+    <source>src/XmlData.xml</source>
+    <metadata>Lines: 2 | Tokens: ~14</metadata>
+    <document_content><![CDATA[
+<root><![CDATA[inner ]]]]><![CDATA[> value]]]]><![CDATA[></root>
+
+]]></document_content>
+  </document>
+</documents>
+
+<task>
+Before answering, first quote the most relevant passages and file paths from the documents above.
+
+Review XML handling.
+</task>

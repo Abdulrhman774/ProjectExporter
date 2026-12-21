@@ -97,10 +97,14 @@ A model's published API context window (e.g. 128k or 1M tokens) is **not** alway
 - **`SandboxTool`** *(ChatGPT, Manus, Claude with file tools)*: the chat app stores your upload in a sandbox and reads it using code tools (search/parse/count). Per-file limits act as **soft informational warnings**, and **Raw Pack** ZIP is recommended.
 - **`IdeAgent`**: reads your workspace directly; use Raw Pack or a plain structure tree.
 
-### Editable Limits, Badges & Custom Models
-- Every profile exposes the same optional limits (empty = no limit): **Max Lines / File** (counts ALL lines including headers, tree, tags, fences), **Max Tokens / File**, **Max Chars / File**, **Max Size MB / File**, plus optional info-only chat hints (**Max Files/Chat**, **Max Total KB/Chat**, **Max Total Tok/Chat**).
-- Outputs always remain **flat** in one folder; chat caps never auto-create batch folders. Use the collapsed opt-in **Batch Helper** (*Group by Chat Cap*, *Group by total size*, manual group folders) only when you want it.
-- Changing any profile-controlled field flips its badge from `auto` to `manual` with a `↺` reset arrow. Click **Save to Profile** to persist your edits (including Description & Tooltip Notes) into `profiles.json` and mark limits as verified.
+### Editable Limits, Consolidated Panel, Effective Settings & Conflict Checker
+- All splitting, ordering, format, XML schema, delivery mode (`BundledFiles` vs `RawPack`), single **Tree in Output** mode, limit enforcement (`Strict` vs `SoftWarningsOnly`), and per-file limits live in one **Splitting, Ordering, Format & Tree** panel (no duplicate controls).
+- Switching to **Raw Pack** disables bundled-only splitting/format/wrapper controls with a visible note (*"Applies to Bundled Files only"*).
+- **Chat Planning Hints** (**Max Files / Chat**, **Max Total KB / Chat**, **Max Total Tokens / Chat**) are visually separated and **info-only**: outputs always remain **flat** in one folder unless you explicitly open and click buttons in the collapsed **Batch Helper**.
+- The **Target Model Profile** card is collapsed by default (`Target Model Profile: <name> (optional preset)`) at the bottom of the form; click the compact summary bar at the top to expand and jump to it. New installs and Reset default to **None / Manual** (no profile effects).
+- Inside the Profile card, the **Effective Settings** table shows every resolved option and its exact source (`CLI flag`, `Manual`, `Profile: <name>`, or `Default`), and inline **Conflict Checker** banners flag contradictory combinations with one-click fixes (never silent overrides).
+- Changing any profile-controlled field flips its badge from `auto` to `manual` with a `↺` reset arrow. Any per-file limit you type manually (in UI or CLI) is enforced **strictly** unless you explicitly set Limit Enforcement to `SoftWarningsOnly`. Click **Save to Profile** to persist your edits (including Description & Tooltip Notes) into `profiles.json` and mark limits as verified.
+- Before migrating older `settings.json` (v6→v7) or `profiles.json` (v3→v4), the app automatically saves one-time backups (`settings.json.pre-v7.bak` and `profiles.json.pre-v4.bak`) in `%APPDATA%\ProjectExporter\`.
 - Click **+ Add Model**, **Rename**, **Duplicate**, **Delete**, **Import**, **Export**, **profiles.json**, **Reload profiles** (also auto-detected by a file watcher), or **Restore built-in** (preserves your custom models).
 
 ### Rough Built-In Defaults & Calibration

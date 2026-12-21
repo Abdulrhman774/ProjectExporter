@@ -86,6 +86,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<ScannedFileItem> PreviewFiles { get; } = [];
     public ObservableCollection<HistoryEntry> HistoryItems { get; } = [];
     public ObservableCollection<ProfileWarning> ProfileWarnings { get; } = [];
+    public ObservableCollection<ProfileWarning> ConflictWarnings { get; } = [];
+    public ObservableCollection<EffectiveSettingRow> EffectiveSettingsRows { get; } = [];
     public ObservableCollection<ProfileComparisonRow> ProfileComparisons { get; } = [];
     public ObservableCollection<BatchFileAssignment> BatchFileAssignments { get; } = [];
     public ObservableCollection<BatchGroupItem> BatchGroups { get; } = [];
@@ -562,6 +564,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         FilesVm.LoadFromSettings(settings.ExportFiles);
         StructureVm.LoadFromSettings(settings.ExportStructure);
 
+        FilesVm.PropertyChanged += OnFilesVmPropertyChangedForAnalysis;
+        RefreshProfileAnalysis();
+
         Presets.Clear();
         foreach (var p in settings.Presets) Presets.Add(p);
 
@@ -1009,6 +1014,22 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 FilesVm.TreeInOutput = TreeInOutputMode.SeparateTreeFile;
                 AddLog(LogLevel.Info, "Switched Tree in Output to Separate TREE.md file.");
                 break;
+            case "use_bundled_files":
+                FilesVm.DeliveryMode = ExportDeliveryMode.BundledFiles;
+                AddLog(LogLevel.Info, "Switched Delivery Mode to Bundled Files.");
+                break;
+            case "use_strict_enforcement":
+                FilesVm.LimitEnforcement = LimitEnforcementMode.Strict;
+                AddLog(LogLevel.Info, "Switched Limit Enforcement to Strict.");
+                break;
+            case "use_split_by_limits":
+                FilesVm.SplitMode = SplitMode.ByMaxTokens;
+                AddLog(LogLevel.Info, "Switched Split Mode to By per-file limits.");
+                break;
+            case "sort_by_path":
+                FilesVm.SortOrder = FileSortOrder.ByPath;
+                AddLog(LogLevel.Info, "Switched Sort Order to ByPath.");
+                break;
         }
         RefreshProfileAnalysis();
     }
@@ -1073,8 +1094,65 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RelayCommand.RaiseCanExecuteChanged();
     }
 
+    public bool HasConflictWarnings => ConflictWarnings.Count > 0;
+    public bool HasEffectiveSettings => EffectiveSettingsRows.Count > 0;
+
+    private static readonly HashSet<string> LiveAnalysisProperties = new(StringComparer.Ordinal)
+    {
+        nameof(ExportFilesViewModel.SelectedTargetProfile),
+        nameof(ExportFilesViewModel.DeliveryMode),
+        nameof(ExportFilesViewModel.RawPackCreateZip),
+        nameof(ExportFilesViewModel.OutputFormat),
+        nameof(ExportFilesViewModel.XmlSchema),
+        nameof(ExportFilesViewModel.SplitMode),
+        nameof(ExportFilesViewModel.OutputFileCountText),
+        nameof(ExportFilesViewModel.LimitEnforcement),
+        nameof(ExportFilesViewModel.MaxLinesPerOutputText),
+        nameof(ExportFilesViewModel.MaxTokensPerFileText),
+        nameof(ExportFilesViewModel.MaxCharsPerOutputText),
+        nameof(ExportFilesViewModel.MaxSizeMbPerOutputText),
+        nameof(ExportFilesViewModel.SafetyMarginPercent),
+        nameof(ExportFilesViewModel.MaxFilesPerChatText),
+        nameof(ExportFilesViewModel.MaxTotalKbPerChatText),
+        nameof(ExportFilesViewModel.MaxTotalTokensPerChatText),
+        nameof(ExportFilesViewModel.SortOrder),
+        nameof(ExportFilesViewModel.KeepFoldersTogether),
+        nameof(ExportFilesViewModel.TreeInOutput),
+        nameof(ExportFilesViewModel.InstructionPlacement),
+        nameof(ExportFilesViewModel.IncludeFileOfMHeader),
+        nameof(ExportFilesViewModel.IncludeEndMarker),
+        nameof(ExportFilesViewModel.IncludeTruncationCheckText),
+        nameof(ExportFilesViewModel.LeanMarkdownHeaders),
+        nameof(ExportFilesViewModel.IncludeProfileTagInFilename),
+        nameof(ExportFilesViewModel.SkipExecutableScripts),
+        nameof(ExportFilesViewModel.WriteManifestFile),
+        nameof(ExportFilesViewModel.SingleUserMessageTaskStyle),
+        nameof(ExportFilesViewModel.UseRelativePaths),
+        nameof(ExportFilesViewModel.ReadingMode)
+    };
+
+    private void OnFilesVmPropertyChangedForAnalysis(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not null && LiveAnalysisProperties.Contains(e.PropertyName))
+            RefreshProfileAnalysis();
+    }
+
     public void RefreshProfileAnalysis(IReadOnlyList<CreatedOutputFile>? createdOutputs = null)
     {
+        // Always refresh Effective Settings & Conflict Checker (even before running a scan!)
+        if (FilesVm.TryBuildOptions(MaxParallelism, TokenEstimator, null, StructureVm.IncludeFiles, out var liveOpt, out _) && liveOpt is not null)
+        {
+            ConflictWarnings.Clear();
+            foreach (var cw in ExportConflictChecker.DetectConflicts(liveOpt, _lastFirstFileTreeLines))
+                ConflictWarnings.Add(cw);
+
+            EffectiveSettingsRows.Clear();
+            foreach (var row in ExportConflictChecker.BuildEffectiveSettings(liveOpt, FilesVm.SelectedTargetProfile, FilesVm.ManualOverrides))
+                EffectiveSettingsRows.Add(row);
+        }
+        OnPropertyChanged(nameof(HasConflictWarnings));
+        OnPropertyChanged(nameof(HasEffectiveSettings));
+
         var files = PreviewFiles.Where(f => f.IsSelected).ToList();
         if (files.Count == 0)
         {
@@ -1662,7 +1740,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 FilesOptions = filesOpt,
                 IncludeFilesInTree = StructureVm.IncludeFiles,
-                TreeInSeparateFile = FilesVm.TreeInSeparateFile || FilesVm.TreePlacement == StructureTreePlacement.SeparateFile
+                TreeInSeparateFile = FilesVm.TreeInSeparateFile || FilesVm.TreeInOutput is TreeInOutputMode.SeparateTreeFile or TreeInOutputMode.SeparateManifestFile
             }, progress, log, _cts.Token);
 
             if (!result.Success || result.FilesResult is null)

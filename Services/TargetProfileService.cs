@@ -88,8 +88,16 @@ public sealed class TargetProfileService
 
             if (anyMigrated)
             {
+                var bakPath = ProfilesPath + $".pre-v{TargetProfile.CurrentProfileSchemaVersion}.bak";
+                try
+                {
+                    if (File.Exists(ProfilesPath) && !File.Exists(bakPath))
+                        File.Copy(ProfilesPath, bakPath, overwrite: false);
+                }
+                catch { /* best-effort pre-migration backup */ }
+
                 SaveProfiles(valid);
-                log?.Invoke(LogLevel.Info, "Migrated profiles.json to schema v4 (preserved verified, calibrated & custom profiles).");
+                log?.Invoke(LogLevel.Info, $"Migrated profiles.json to schema v{TargetProfile.CurrentProfileSchemaVersion} (backup saved to {Path.GetFileName(bakPath)}; preserved verified, calibrated & custom profiles).");
             }
 
             return valid;

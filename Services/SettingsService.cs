@@ -37,6 +37,16 @@ public sealed class SettingsService
                 var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                 if (loaded is not null)
                 {
+                    if (loaded.SettingsVersion < AppSettings.CurrentVersion)
+                    {
+                        var bakPath = SettingsPath + $".pre-v{AppSettings.CurrentVersion}.bak";
+                        try
+                        {
+                            if (!File.Exists(bakPath))
+                                File.Copy(SettingsPath, bakPath, overwrite: false);
+                        }
+                        catch { /* best-effort pre-migration backup */ }
+                    }
                     MigrateIfNeeded(loaded);
                     return loaded;
                 }

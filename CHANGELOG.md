@@ -11,8 +11,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Added `"None / Manual"` (`id: "none"`) as the neutral default for new installs and Reset (existing users keep their current profile on upgrade).
   - Removed all hardcoded `profileId` branches from `FileExporterService`; every profile behavior is now an explicit, clonable setting (`LimitEnforcement`, `IncludeProfileTagInFilename`, `SkipExecutableScripts`, `WriteManifestFile`, `SingleUserMessageTaskStyle`, `TaskAnchorPrefix`, `XmlSchemaKind.GeminiPromptContext`, `SortOrder` manual override).
   - Rule A: Any manually typed per-file limit (UI or CLI) is now always enforced strictly unless `LimitEnforcement` is explicitly set to `SoftWarningsOnly` (`--limit-enforcement soft`).
-  - Merged `TreePlacement` + `TreeInOutput` into a single `TreeInOutput` setting (with safe `settings.json` v6→v7 and `profiles.json` v3→v4 migrations).
+  - Merged `TreePlacement` + `TreeInOutput` into a single `TreeInOutput` setting (with safe `settings.json` v6→v7 and `profiles.json` v3→v4 migrations, plus automatic one-time `settings.json.pre-v7.bak` and `profiles.json.pre-v4.bak` backups created before upgrading existing user files).
   - Added `ExportConflictChecker` (6 non-blocking conflict rules) and `BuildEffectiveSettings` source attribution, plus golden-file snapshot regression tests under `tests/ProjectExporter.SelfTests/GoldenSnapshots/`.
+- **Phase 1b (Consolidated UI, Effective Settings & Inline Conflict Checker)**:
+  - Replaced duplicated splitting/format/tree/limit controls with one single **Splitting, Ordering, Format & Tree** panel (removed deprecated `TreePlacement` and duplicate `MaxTokens`/`MaxSizeMb` fields).
+  - Selecting **Raw Pack** now disables bundled-only splitting/format/wrapper controls with a visible `"Applies to Bundled Files only"` note.
+  - Visually separated info-only **Chat Planning Hints** (`Max Files / Chat`, `Max Total KB / Chat`, `Max Total Tokens / Chat`) so they are clearly distinct from per-file splitting limits.
+  - Collapsed the **Target Model Profile** card by default (`Target Model Profile: <name> (optional preset)`) on all tabs, while keeping the top clickable summary bar that expands and scrolls directly to it.
+  - Added an inline **Conflict Checker** warning panel with one-click fix buttons and a live read-only **Effective Settings** table (`Category`, `Setting`, `Effective Value`, `Source`: `CLI flag` / `Manual` / `Profile` / `Default`).
+  - Added `auto`/`manual` badges and `↺` reset arrows to `Limit Enforcement`, `XML Schema`, `File Ordering`, `Include profile tag`, `Skip executable scripts`, `Write MANIFEST.md`, `END OF EXPORT marker`, and `Truncation check`.
 - Retargeted project and self-tests to **.NET 10** (`net10.0-windows` / `net10.0`).
 - Hardened **Windows 10 1809+ (build 17763+)** compatibility: guarded Windows 11-only rounded-corner DWM attribute (`DWMWA_WINDOW_CORNER_PREFERENCE`, build 22000+), added Win10 1809–1909 dark title bar fallback (attribute `19` vs `20`), and set `MinVersion=10.0.17763` in `installer/ProjectExporter.iss`.
 - Moved the 18-suite self-test harness into the repository at `tests/ProjectExporter.SelfTests/` using relative paths and synthetic privacy-safe fixtures only.

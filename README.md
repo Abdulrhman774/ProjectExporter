@@ -26,8 +26,8 @@ Download the latest Windows installer or portable ZIP from **GitHub Releases**:
 
 1. Launch **Project Exporter** and drag-and-drop your project folder into **Source Paths**.
 2. Pick an extension preset (e.g., `★ ASP.NET + Angular (Full Stack)`). `.gitignore` and build-folder exclusions are ON by default.
-3. Optionally choose a **Target Model Profile** preset (default: **None / Manual** with neutral defaults — or DeepSeek, Gemini, ChatGPT, Manus, Claude, Generic, or your own custom model).
-4. Press `Ctrl+P` (**Scan & Preview**) to inspect files, estimated tokens, and secret warnings.
+3. Configure **Splitting, Ordering, Format & Tree** directly, or optionally expand the **Target Model Profile** preset at the bottom (default: **None / Manual** with neutral defaults — or DeepSeek, Gemini, ChatGPT, Manus, Claude, Generic, or your own custom model).
+4. Press `Ctrl+P` (**Scan & Preview**) to inspect files, estimated tokens, inline conflict warnings, and secret findings.
 5. Press `Ctrl+R` (**Run**) to export, then click **Open output folder** or **Copy file(s) as attachment**.
 
 ---
